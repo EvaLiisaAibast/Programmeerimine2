@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.VatRates
 {
     public class SaveVatRateCommandHandler : IRequestHandler<SaveVatRateCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveVatRateCommandHandler(ApplicationDbContext dbContext)
+        public SaveVatRateCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveVatRateCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.VatRates
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.VatRates.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.VatRates.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.VatRates
             else
             {
                 entity = new VatRate();
-                _dbContext.VatRates.Add(entity);
+                _unitOfWork.VatRates.Add(entity);
             }
 
             entity.Country = request.Data.Country;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.VatRates
             entity.ValidFrom = request.Data.ValidFrom;
             entity.ValidTo = request.Data.ValidTo;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

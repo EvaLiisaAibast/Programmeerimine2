@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
@@ -14,12 +15,12 @@ namespace KooliProjekt.Application.Features.Public
     /// </summary>
     public class CurrentCustomer
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IUserProvider _userProvider;
 
-        public CurrentCustomer(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public CurrentCustomer(IUnitOfWork unitOfWork, IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _userProvider = userProvider;
         }
 
@@ -37,7 +38,7 @@ namespace KooliProjekt.Application.Features.Public
                 return null;
             }
 
-            return await _dbContext.Customers
+            return await _unitOfWork.Customers.Query()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == customerId.Value, cancellationToken);
         }
@@ -51,7 +52,7 @@ namespace KooliProjekt.Application.Features.Public
                 return null;
             }
 
-            return await _dbContext.Customers
+            return await _unitOfWork.Customers.Query()
                 .FirstOrDefaultAsync(x => x.Id == customerId.Value, cancellationToken);
         }
 
@@ -64,7 +65,7 @@ namespace KooliProjekt.Application.Features.Public
                 return null;
             }
 
-            return await _dbContext.Users
+            return await _unitOfWork.Users.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == userId.Value)
                 .Select(x => x.CustomerId)

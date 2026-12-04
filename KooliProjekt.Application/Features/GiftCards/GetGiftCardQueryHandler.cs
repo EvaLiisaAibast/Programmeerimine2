@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.GiftCards
 {
     public class GetGiftCardQueryHandler : IRequestHandler<GetGiftCardQuery, OperationResult<GiftCardDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetGiftCardQueryHandler(ApplicationDbContext dbContext)
+        public GetGiftCardQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<GiftCardDto>> Handle(GetGiftCardQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<GiftCardDto>();
 
-            response.Value = await _dbContext.GiftCards
+            response.Value = await _unitOfWork.GiftCards.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new GiftCardDto

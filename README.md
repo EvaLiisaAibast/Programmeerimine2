@@ -161,6 +161,18 @@ The values in `appsettings.json` are coursework defaults. In a real deployment t
 - `AddCustomerIdToUser` links a login account to its customer profile (`Users.CustomerId`), because the login accounts and the shop customers are separate tables
 - Migrations run automatically on startup, followed by the one-time seed (`SeedData`), which fills 36 rows per table, creates the two login accounts and links them to customer profiles
 
+## Repository Layer
+
+All data access goes through the repositories in `KooliProjekt.Application/Data/Repositories`:
+
+- `IBaseRepository<T>` / `BaseRepository<T>` — `Get`, `List`, `Query`, `Add`, `Update`, `Remove`, `RemoveRange` and `SaveChangesAsync` on top of a single `DbSet`
+- `<Entity>Repository` — one repository per Data class (56 in total), each with its own `I<Entity>Repository` interface; a repository overrides `Get` or `List` when its query needs `Include()`. None of them needs it here: the entities hold foreign keys only, so related values are projected inside the query
+- `IUnitOfWork` / `UnitOfWork` — one property per repository plus `SaveChangesAsync` and the transaction methods (`BeginTransactionAsync`, `CommitTransactionAsync`, `RollbackTransactionAsync`) that `TransactionalBehavior` uses
+- All repositories and the unit of work are registered in `Program.cs`
+- Command and query handlers depend on `IUnitOfWork` only, no handler injects `ApplicationDbContext` any more. `Add`, `Update` and `Remove` stage the change and the handler's `SaveChangesAsync` writes it, so a handler still saves once at the end of its work
+
+Example (`GetBrandQueryHandler`): the repository returns the entity, the handler converts it to a DTO.
+
 ## Project Structure
 
 ```
@@ -168,6 +180,7 @@ The values in `appsettings.json` are coursework defaults. In a real deployment t
 ├── KooliProjekt.Application/       # Domain entities, DbContext, features, validators, migrations
 │   ├── Authentication/             # JwtSettings, JwtTokenBuilder, PasswordHelper
 │   ├── Data/                       # Entities, ApplicationDbContext, SeedData
+│   │   └── Repositories/           # IBaseRepository, IUnitOfWork and one repository per Data class
 │   ├── Dto/                        # Data transfer objects
 │   ├── Features/                   # One folder per feature: commands, queries, handlers, validators
 │   │   └── Public/                 # End-user endpoints, DTOs and the current-customer resolver
@@ -236,6 +249,7 @@ The complete model description is available in `EPoodModel.docx`.
 - 56 olemit ja 57 kontrollerit ühtse CRUD-otspunktidega
 - **`AdminApiBaseController`** — kõik olemikontrollerid pärinevad sellest ja nõuavad `Admin` rolli (tavakasutajale vastus **403**)
 - **Public feature ja `PublicController`** (`/api/public/...`) — kõik lõppkasutaja tegevused: registreerimine, profiil ja aadressid, ostukorv, soovinimekiri, tellimuse esitamine, tellimuste ajalugu, maksed, teavitused, arvustused ja tagastused
+- **Repositooriumikiht** (`Data/Repositories`) — `IBaseRepository`/`BaseRepository`, iga Data-klassi jaoks oma repositoorium ning `IUnitOfWork`/`UnitOfWork`; kõik command- ja query-handlerid kasutavad `DbContext`-i asemel `IUnitOfWork`-i ja repositooriumid on registreeritud `Program.cs`-is
 - **JWT autentimine** (`POST /api/authentication/authenticate`) — token kehtib 60 minutit
 - **Autoriseerimine**: `ApiControllerBase` kannab `[Authorize]`-i, seega ilma tokenita vastab iga otspunkt **401**-ga; ainus avalik otspunkt on sisselogimine
 - **Rollipõhine juurdepääs**: administraator saab `Admin` rolli claimi (`IsAdmin` veeru järgi), tavakasutaja mitte

@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ListPublicProductsQueryHandler : IRequestHandler<ListPublicProductsQuery, OperationResult<PagedResult<PublicProductListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListPublicProductsQueryHandler(ApplicationDbContext dbContext)
+        public ListPublicProductsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<PublicProductListItemDto>>> Handle(ListPublicProductsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<PublicProductListItemDto>>();
 
-            var query = _dbContext.Products
+            var query = _unitOfWork.Products.Query()
                 .AsNoTracking()
                 .Where(x => x.Status == "Active");
 
@@ -44,8 +45,8 @@ namespace KooliProjekt.Application.Features.Public
                 {
                     Id = x.Id,
                     Name = x.Name,
-                    CategoryName = _dbContext.Categories.Where(t => t.Id == x.CategoryId).Select(t => t.Name).FirstOrDefault(),
-                    BrandName = _dbContext.Brands.Where(t => t.Id == x.BrandId).Select(t => t.Name).FirstOrDefault(),
+                    CategoryName = _unitOfWork.Categories.Query().Where(t => t.Id == x.CategoryId).Select(t => t.Name).FirstOrDefault(),
+                    BrandName = _unitOfWork.Brands.Query().Where(t => t.Id == x.BrandId).Select(t => t.Name).FirstOrDefault(),
                     Price = x.Price,
                     ImageUrl = x.ImageUrl
                 })

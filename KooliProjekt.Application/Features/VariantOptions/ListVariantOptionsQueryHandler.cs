@@ -7,30 +7,31 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.VariantOptions
 {
     public class ListVariantOptionsQueryHandler : IRequestHandler<ListVariantOptionsQuery, OperationResult<PagedResult<VariantOptionListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListVariantOptionsQueryHandler(ApplicationDbContext dbContext)
+        public ListVariantOptionsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<VariantOptionListItemDto>>> Handle(ListVariantOptionsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<VariantOptionListItemDto>>();
 
-            response.Value = await _dbContext.VariantOptions
+            response.Value = await _unitOfWork.VariantOptions.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new VariantOptionListItemDto
                 {
                     Id = x.Id,
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
-                    OptionValueName = _dbContext.OptionValues.Where(t => t.Id == x.OptionValueId).Select(t => t.Value).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    OptionValueName = _unitOfWork.OptionValues.Query().Where(t => t.Id == x.OptionValueId).Select(t => t.Value).FirstOrDefault(),
                 })
                 .GetPagedAsync(request.Page, request.PageSize);
 

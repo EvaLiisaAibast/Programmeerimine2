@@ -5,15 +5,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Customers
 {
     public class DeleteCustomerCommandHandler : IRequestHandler<DeleteCustomerCommand, OperationResult<bool>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public DeleteCustomerCommandHandler(ApplicationDbContext dbContext)
+        public DeleteCustomerCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<bool>> Handle(DeleteCustomerCommand request, CancellationToken cancellationToken)
@@ -25,15 +27,15 @@ namespace KooliProjekt.Application.Features.Customers
                 return response.AddError("Id peab olema suurem kui 0.");
             }
 
-            var entity = await _dbContext.Customers.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var entity = await _unitOfWork.Customers.Query().FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
             if (entity == null)
             {
                 return response.AddError("Kirjet ei leitud.");
             }
 
-            _dbContext.Customers.Remove(entity);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Customers.Remove(entity);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = true;
 

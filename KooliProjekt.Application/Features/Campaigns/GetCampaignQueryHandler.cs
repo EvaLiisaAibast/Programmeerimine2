@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Campaigns
 {
     public class GetCampaignQueryHandler : IRequestHandler<GetCampaignQuery, OperationResult<CampaignDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetCampaignQueryHandler(ApplicationDbContext dbContext)
+        public GetCampaignQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<CampaignDto>> Handle(GetCampaignQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CampaignDto>();
 
-            response.Value = await _dbContext.Campaigns
+            response.Value = await _unitOfWork.Campaigns.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new CampaignDto
@@ -33,16 +34,16 @@ namespace KooliProjekt.Application.Features.Campaigns
                     StartDate = x.StartDate,
                     EndDate = x.EndDate,
                     Status = x.Status,
-                    Products = _dbContext.CampaignProducts
+                    Products = _unitOfWork.CampaignProducts.Query()
                         .Where(c => c.CampaignId == x.Id)
                         .OrderBy(c => c.Id)
                         .Select(c => new CampaignProductDto
                         {
                             Id = c.Id,
                             CampaignId = c.CampaignId,
-                            CampaignName = _dbContext.Campaigns.Where(t => t.Id == c.CampaignId).Select(t => t.Name).FirstOrDefault(),
+                            CampaignName = _unitOfWork.Campaigns.Query().Where(t => t.Id == c.CampaignId).Select(t => t.Name).FirstOrDefault(),
                             ProductId = c.ProductId,
-                            ProductName = _dbContext.Products.Where(t => t.Id == c.ProductId).Select(t => t.Name).FirstOrDefault(),
+                            ProductName = _unitOfWork.Products.Query().Where(t => t.Id == c.ProductId).Select(t => t.Name).FirstOrDefault(),
                             DiscountPercent = c.DiscountPercent,
                         })
                         .ToList(),

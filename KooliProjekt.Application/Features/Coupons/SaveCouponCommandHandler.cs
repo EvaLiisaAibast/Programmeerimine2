@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Coupons
 {
     public class SaveCouponCommandHandler : IRequestHandler<SaveCouponCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCouponCommandHandler(ApplicationDbContext dbContext)
+        public SaveCouponCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCouponCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Coupons
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Coupons.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Coupons.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Coupons
             else
             {
                 entity = new Coupon();
-                _dbContext.Coupons.Add(entity);
+                _unitOfWork.Coupons.Add(entity);
             }
 
             entity.CampaignId = request.Data.CampaignId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.Coupons
             entity.UsedCount = request.Data.UsedCount;
             entity.MinimumOrderAmount = request.Data.MinimumOrderAmount;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

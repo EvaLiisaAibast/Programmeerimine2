@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.CartItems
 {
     public class SaveCartItemCommandHandler : IRequestHandler<SaveCartItemCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCartItemCommandHandler(ApplicationDbContext dbContext)
+        public SaveCartItemCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCartItemCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.CartItems
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.CartItems.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.CartItems.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.CartItems
             else
             {
                 entity = new CartItem();
-                _dbContext.CartItems.Add(entity);
+                _unitOfWork.CartItems.Add(entity);
             }
 
             entity.CartId = request.Data.CartId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.CartItems
             entity.Quantity = request.Data.Quantity;
             entity.UnitPrice = request.Data.UnitPrice;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

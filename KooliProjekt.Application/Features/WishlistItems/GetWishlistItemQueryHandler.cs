@@ -6,32 +6,33 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.WishlistItems
 {
     public class GetWishlistItemQueryHandler : IRequestHandler<GetWishlistItemQuery, OperationResult<WishlistItemDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetWishlistItemQueryHandler(ApplicationDbContext dbContext)
+        public GetWishlistItemQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<WishlistItemDto>> Handle(GetWishlistItemQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<WishlistItemDto>();
 
-            response.Value = await _dbContext.WishlistItems
+            response.Value = await _unitOfWork.WishlistItems.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new WishlistItemDto
                 {
                     Id = x.Id,
                     WishlistId = x.WishlistId,
-                    WishlistName = _dbContext.Wishlists.Where(t => t.Id == x.WishlistId).Select(t => t.Name).FirstOrDefault(),
+                    WishlistName = _unitOfWork.Wishlists.Query().Where(t => t.Id == x.WishlistId).Select(t => t.Name).FirstOrDefault(),
                     VariantId = x.VariantId,
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
                     AddedAt = x.AddedAt,
                 })
                 .FirstOrDefaultAsync(cancellationToken);

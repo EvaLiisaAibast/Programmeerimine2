@@ -5,17 +5,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ChangeMyPasswordCommandHandler : IRequestHandler<ChangeMyPasswordCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public ChangeMyPasswordCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public ChangeMyPasswordCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -38,7 +39,7 @@ namespace KooliProjekt.Application.Features.Public
             var passwordHash = PasswordHelper.Hash(request.NewPassword);
             customer.PasswordHash = passwordHash;
 
-            var user = await _dbContext.Users
+            var user = await _unitOfWork.Users.Query()
                 .FirstOrDefaultAsync(x => x.CustomerId == customer.Id, cancellationToken);
 
             if (user != null)
@@ -46,7 +47,7 @@ namespace KooliProjekt.Application.Features.Public
                 user.PasswordHash = passwordHash;
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = customer.Id;
 

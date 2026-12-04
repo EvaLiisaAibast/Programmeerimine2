@@ -7,17 +7,18 @@ using KooliProjekt.Application.Features.Public.Dtos;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ListMyReturnsQueryHandler : IRequestHandler<ListMyReturnsQuery, OperationResult<IList<MyReturnDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public ListMyReturnsQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public ListMyReturnsQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -32,8 +33,8 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var returns = await (from returnRequest in _dbContext.ReturnRequests.AsNoTracking()
-                                 join order in _dbContext.Orders on returnRequest.OrderId equals order.Id
+            var returns = await (from returnRequest in _unitOfWork.ReturnRequests.Query().AsNoTracking()
+                                 join order in _unitOfWork.Orders.Query() on returnRequest.OrderId equals order.Id
                                  where order.CustomerId == customer.Id
                                  orderby returnRequest.CreatedAt descending
                                  select new MyReturnDto
@@ -56,8 +57,8 @@ namespace KooliProjekt.Application.Features.Public
 
             var returnIds = returns.Select(x => x.Id).ToList();
 
-            var lines = await (from returnLine in _dbContext.ReturnLines.AsNoTracking()
-                               join orderLine in _dbContext.OrderLines on returnLine.OrderLineId equals orderLine.Id
+            var lines = await (from returnLine in _unitOfWork.ReturnLines.Query().AsNoTracking()
+                               join orderLine in _unitOfWork.OrderLines.Query() on returnLine.OrderLineId equals orderLine.Id
                                where returnIds.Contains(returnLine.ReturnRequestId)
                                select new
                                {

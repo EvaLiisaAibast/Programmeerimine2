@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using FluentValidation;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ProductImages
 {
@@ -10,13 +10,13 @@ namespace KooliProjekt.Application.Features.ProductImages
     {
         private static readonly string[] AllowedExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg" };
 
-        public AddFileCommandValidator(ApplicationDbContext dbContext)
+        public AddFileCommandValidator(IUnitOfWork unitOfWork)
         {
             RuleFor(x => x.Id)
                 .GreaterThan(0).WithMessage("Id peab olema suurem kui 0.")
                 .Custom((id, context) =>
                 {
-                    var productExists = dbContext.Products.Any(x => x.Id == id);
+                    var productExists = unitOfWork.Products.Query().Any(x => x.Id == id);
 
                     if (!productExists)
                     {

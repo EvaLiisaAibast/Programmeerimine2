@@ -5,17 +5,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class RemoveWishlistItemCommandHandler : IRequestHandler<RemoveWishlistItemCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public RemoveWishlistItemCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public RemoveWishlistItemCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -30,11 +31,11 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var wishlistIds = _dbContext.Wishlists
+            var wishlistIds = _unitOfWork.Wishlists.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .Select(x => x.Id);
 
-            var item = await _dbContext.WishlistItems
+            var item = await _unitOfWork.WishlistItems.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.WishlistItemId && wishlistIds.Contains(x.WishlistId), cancellationToken);
 
             if (item == null)
@@ -42,8 +43,8 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Soovinimekirja rida ei leitud.");
             }
 
-            _dbContext.WishlistItems.Remove(item);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.WishlistItems.Remove(item);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = request.WishlistItemId;
 

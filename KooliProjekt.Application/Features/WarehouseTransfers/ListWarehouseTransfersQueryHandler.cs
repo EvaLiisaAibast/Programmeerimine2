@@ -7,30 +7,31 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.WarehouseTransfers
 {
     public class ListWarehouseTransfersQueryHandler : IRequestHandler<ListWarehouseTransfersQuery, OperationResult<PagedResult<WarehouseTransferListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListWarehouseTransfersQueryHandler(ApplicationDbContext dbContext)
+        public ListWarehouseTransfersQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<WarehouseTransferListItemDto>>> Handle(ListWarehouseTransfersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<WarehouseTransferListItemDto>>();
 
-            response.Value = await _dbContext.WarehouseTransfers
+            response.Value = await _unitOfWork.WarehouseTransfers.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new WarehouseTransferListItemDto
                 {
                     Id = x.Id,
-                    FromWarehouseName = _dbContext.Warehouses.Where(t => t.Id == x.FromWarehouseId).Select(t => t.Name).FirstOrDefault(),
-                    ToWarehouseName = _dbContext.Warehouses.Where(t => t.Id == x.ToWarehouseId).Select(t => t.Name).FirstOrDefault(),
+                    FromWarehouseName = _unitOfWork.Warehouses.Query().Where(t => t.Id == x.FromWarehouseId).Select(t => t.Name).FirstOrDefault(),
+                    ToWarehouseName = _unitOfWork.Warehouses.Query().Where(t => t.Id == x.ToWarehouseId).Select(t => t.Name).FirstOrDefault(),
                     Status = x.Status,
                     CreatedAt = x.CreatedAt,
                 })

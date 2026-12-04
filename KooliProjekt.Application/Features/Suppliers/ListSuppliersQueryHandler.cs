@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Suppliers
 {
     public class ListSuppliersQueryHandler : IRequestHandler<ListSuppliersQuery, OperationResult<PagedResult<SupplierListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListSuppliersQueryHandler(ApplicationDbContext dbContext)
+        public ListSuppliersQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<SupplierListItemDto>>> Handle(ListSuppliersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<SupplierListItemDto>>();
 
-            response.Value = await _dbContext.Suppliers
+            response.Value = await _unitOfWork.Suppliers.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new SupplierListItemDto

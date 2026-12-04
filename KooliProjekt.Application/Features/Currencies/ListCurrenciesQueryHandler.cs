@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Currencies
 {
     public class ListCurrenciesQueryHandler : IRequestHandler<ListCurrenciesQuery, OperationResult<PagedResult<CurrencyListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListCurrenciesQueryHandler(ApplicationDbContext dbContext)
+        public ListCurrenciesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<CurrencyListItemDto>>> Handle(ListCurrenciesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CurrencyListItemDto>>();
 
-            response.Value = await _dbContext.Currencies
+            response.Value = await _unitOfWork.Currencies.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CurrencyListItemDto

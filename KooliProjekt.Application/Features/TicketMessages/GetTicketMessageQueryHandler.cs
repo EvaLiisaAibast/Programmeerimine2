@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.TicketMessages
 {
     public class GetTicketMessageQueryHandler : IRequestHandler<GetTicketMessageQuery, OperationResult<TicketMessageDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetTicketMessageQueryHandler(ApplicationDbContext dbContext)
+        public GetTicketMessageQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<TicketMessageDto>> Handle(GetTicketMessageQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<TicketMessageDto>();
 
-            response.Value = await _dbContext.TicketMessages
+            response.Value = await _unitOfWork.TicketMessages.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new TicketMessageDto
                 {
                     Id = x.Id,
                     TicketId = x.TicketId,
-                    TicketSubject = _dbContext.SupportTickets.Where(t => t.Id == x.TicketId).Select(t => t.Subject).FirstOrDefault(),
+                    TicketSubject = _unitOfWork.SupportTickets.Query().Where(t => t.Id == x.TicketId).Select(t => t.Subject).FirstOrDefault(),
                     SenderType = x.SenderType,
                     SenderId = x.SenderId,
                     Content = x.Content,

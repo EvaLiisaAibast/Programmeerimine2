@@ -5,15 +5,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.CampaignProducts
 {
     public class DeleteCampaignProductCommandHandler : IRequestHandler<DeleteCampaignProductCommand, OperationResult<bool>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public DeleteCampaignProductCommandHandler(ApplicationDbContext dbContext)
+        public DeleteCampaignProductCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<bool>> Handle(DeleteCampaignProductCommand request, CancellationToken cancellationToken)
@@ -25,15 +27,15 @@ namespace KooliProjekt.Application.Features.CampaignProducts
                 return response.AddError("Id peab olema suurem kui 0.");
             }
 
-            var entity = await _dbContext.CampaignProducts.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var entity = await _unitOfWork.CampaignProducts.Query().FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
             if (entity == null)
             {
                 return response.AddError("Kirjet ei leitud.");
             }
 
-            _dbContext.CampaignProducts.Remove(entity);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.CampaignProducts.Remove(entity);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = true;
 

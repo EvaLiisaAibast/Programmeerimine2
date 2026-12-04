@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ProductVariants
 {
     public class SaveProductVariantCommandHandler : IRequestHandler<SaveProductVariantCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveProductVariantCommandHandler(ApplicationDbContext dbContext)
+        public SaveProductVariantCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveProductVariantCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ProductVariants
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ProductVariants.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ProductVariants.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ProductVariants
             else
             {
                 entity = new ProductVariant();
-                _dbContext.ProductVariants.Add(entity);
+                _unitOfWork.ProductVariants.Add(entity);
             }
 
             entity.ProductId = request.Data.ProductId;
@@ -55,7 +57,7 @@ namespace KooliProjekt.Application.Features.ProductVariants
             entity.WeightKg = request.Data.WeightKg;
             entity.Status = request.Data.Status;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

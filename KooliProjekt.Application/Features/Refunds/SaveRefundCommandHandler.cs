@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Refunds
 {
     public class SaveRefundCommandHandler : IRequestHandler<SaveRefundCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveRefundCommandHandler(ApplicationDbContext dbContext)
+        public SaveRefundCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveRefundCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Refunds
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Refunds.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Refunds.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Refunds
             else
             {
                 entity = new Refund();
-                _dbContext.Refunds.Add(entity);
+                _unitOfWork.Refunds.Add(entity);
             }
 
             entity.PaymentId = request.Data.PaymentId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.Refunds
             entity.Status = request.Data.Status;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

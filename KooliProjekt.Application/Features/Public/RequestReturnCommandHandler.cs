@@ -6,6 +6,7 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
@@ -13,12 +14,12 @@ namespace KooliProjekt.Application.Features.Public
     {
         private const string RequestedStatus = "Taotletud";
 
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public RequestReturnCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public RequestReturnCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -33,8 +34,8 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var line = await (from orderLine in _dbContext.OrderLines
-                              join order in _dbContext.Orders on orderLine.OrderId equals order.Id
+            var line = await (from orderLine in _unitOfWork.OrderLines.Query()
+                              join order in _unitOfWork.Orders.Query() on orderLine.OrderId equals order.Id
                               where orderLine.Id == request.OrderLineId && order.CustomerId == customer.Id
                               select new
                               {
@@ -56,8 +57,8 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Tellimust ei saa veel tagastada, sest see ei ole veel tasutud.");
             }
 
-            var alreadyReturned = await (from returnLine in _dbContext.ReturnLines
-                                         join returnRequest in _dbContext.ReturnRequests on returnLine.ReturnRequestId equals returnRequest.Id
+            var alreadyReturned = await (from returnLine in _unitOfWork.ReturnLines.Query()
+                                         join returnRequest in _unitOfWork.ReturnRequests.Query() on returnLine.ReturnRequestId equals returnRequest.Id
                                          where returnRequest.OrderId == line.OrderId && returnLine.OrderLineId == line.Id
                                          select returnLine.Quantity)
                                          .SumAsync(cancellationToken);
@@ -69,7 +70,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Tagastada saab kuni " + availableToReturn + " tk.");
             }
 
-            var returnRequestEntity = await _dbContext.ReturnRequests
+            var returnRequestEntity = await _unitOfWork.ReturnRequests.Query()
                 .Where(x => x.OrderId == line.OrderId && x.Status == RequestedStatus)
                 .OrderByDescending(x => x.Id)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -84,11 +85,11 @@ namespace KooliProjekt.Application.Features.Public
                     CreatedAt = DateTime.UtcNow
                 };
 
-                _dbContext.ReturnRequests.Add(returnRequestEntity);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                _unitOfWork.ReturnRequests.Add(returnRequestEntity);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
-            _dbContext.ReturnLines.Add(new ReturnLine
+            _unitOfWork.ReturnLines.Add(new ReturnLine
             {
                 ReturnRequestId = returnRequestEntity.Id,
                 OrderLineId = line.Id,
@@ -96,7 +97,7 @@ namespace KooliProjekt.Application.Features.Public
                 Reason = request.Reason
             });
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = returnRequestEntity.Id;
 

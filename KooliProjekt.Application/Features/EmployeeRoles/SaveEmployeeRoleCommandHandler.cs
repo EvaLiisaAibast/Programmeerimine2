@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.EmployeeRoles
 {
     public class SaveEmployeeRoleCommandHandler : IRequestHandler<SaveEmployeeRoleCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveEmployeeRoleCommandHandler(ApplicationDbContext dbContext)
+        public SaveEmployeeRoleCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveEmployeeRoleCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.EmployeeRoles
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.EmployeeRoles.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.EmployeeRoles.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.EmployeeRoles
             else
             {
                 entity = new EmployeeRole();
-                _dbContext.EmployeeRoles.Add(entity);
+                _unitOfWork.EmployeeRoles.Add(entity);
             }
 
             entity.EmployeeId = request.Data.EmployeeId;
             entity.Role = request.Data.Role;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

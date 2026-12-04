@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.WarehouseTransferLines
 {
     public class SaveWarehouseTransferLineCommandHandler : IRequestHandler<SaveWarehouseTransferLineCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveWarehouseTransferLineCommandHandler(ApplicationDbContext dbContext)
+        public SaveWarehouseTransferLineCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveWarehouseTransferLineCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.WarehouseTransferLines
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.WarehouseTransferLines.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.WarehouseTransferLines.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.WarehouseTransferLines
             else
             {
                 entity = new WarehouseTransferLine();
-                _dbContext.WarehouseTransferLines.Add(entity);
+                _unitOfWork.WarehouseTransferLines.Add(entity);
             }
 
             entity.TransferId = request.Data.TransferId;
             entity.VariantId = request.Data.VariantId;
             entity.Quantity = request.Data.Quantity;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

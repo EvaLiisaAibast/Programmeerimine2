@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Users
 {
     public class GetUserQueryHandler : IRequestHandler<GetUserQuery, OperationResult<UserDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetUserQueryHandler(ApplicationDbContext dbContext)
+        public GetUserQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<UserDto>> Handle(GetUserQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<UserDto>();
 
-            response.Value = await _dbContext.Users
+            response.Value = await _unitOfWork.Users.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new UserDto

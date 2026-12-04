@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ShoppingCarts
 {
     public class SaveShoppingCartCommandHandler : IRequestHandler<SaveShoppingCartCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveShoppingCartCommandHandler(ApplicationDbContext dbContext)
+        public SaveShoppingCartCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveShoppingCartCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ShoppingCarts
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ShoppingCarts.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ShoppingCarts.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.ShoppingCarts
             else
             {
                 entity = new ShoppingCart();
-                _dbContext.ShoppingCarts.Add(entity);
+                _unitOfWork.ShoppingCarts.Add(entity);
             }
 
             entity.CustomerId = request.Data.CustomerId;
             entity.CreatedAt = request.Data.CreatedAt;
             entity.UpdatedAt = request.Data.UpdatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

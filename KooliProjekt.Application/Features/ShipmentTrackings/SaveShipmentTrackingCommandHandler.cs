@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ShipmentTrackings
 {
     public class SaveShipmentTrackingCommandHandler : IRequestHandler<SaveShipmentTrackingCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveShipmentTrackingCommandHandler(ApplicationDbContext dbContext)
+        public SaveShipmentTrackingCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveShipmentTrackingCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ShipmentTrackings
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ShipmentTrackings.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ShipmentTrackings.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ShipmentTrackings
             else
             {
                 entity = new ShipmentTracking();
-                _dbContext.ShipmentTrackings.Add(entity);
+                _unitOfWork.ShipmentTrackings.Add(entity);
             }
 
             entity.ShipmentId = request.Data.ShipmentId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.ShipmentTrackings
             entity.Location = request.Data.Location;
             entity.Timestamp = request.Data.Timestamp;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

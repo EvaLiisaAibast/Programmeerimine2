@@ -7,29 +7,30 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.AuditLogs
 {
     public class ListAuditLogsQueryHandler : IRequestHandler<ListAuditLogsQuery, OperationResult<PagedResult<AuditLogListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListAuditLogsQueryHandler(ApplicationDbContext dbContext)
+        public ListAuditLogsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<AuditLogListItemDto>>> Handle(ListAuditLogsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<AuditLogListItemDto>>();
 
-            response.Value = await _dbContext.AuditLogs
+            response.Value = await _unitOfWork.AuditLogs.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new AuditLogListItemDto
                 {
                     Id = x.Id,
-                    EmployeeName = _dbContext.Employees.Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
+                    EmployeeName = _unitOfWork.Employees.Query().Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
                     ObjectType = x.ObjectType,
                     ObjectId = x.ObjectId,
                     Action = x.Action,

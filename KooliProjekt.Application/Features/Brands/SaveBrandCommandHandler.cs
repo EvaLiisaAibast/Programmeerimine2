@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Brands
 {
     public class SaveBrandCommandHandler : IRequestHandler<SaveBrandCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveBrandCommandHandler(ApplicationDbContext dbContext)
+        public SaveBrandCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveBrandCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Brands
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Brands.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Brands.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.Brands
             else
             {
                 entity = new Brand();
-                _dbContext.Brands.Add(entity);
+                _unitOfWork.Brands.Add(entity);
             }
 
             entity.Name = request.Data.Name;
             entity.Website = request.Data.Website;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Campaigns
 {
     public class ListCampaignsQueryHandler : IRequestHandler<ListCampaignsQuery, OperationResult<PagedResult<CampaignListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListCampaignsQueryHandler(ApplicationDbContext dbContext)
+        public ListCampaignsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<CampaignListItemDto>>> Handle(ListCampaignsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CampaignListItemDto>>();
 
-            response.Value = await _dbContext.Campaigns
+            response.Value = await _unitOfWork.Campaigns.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CampaignListItemDto

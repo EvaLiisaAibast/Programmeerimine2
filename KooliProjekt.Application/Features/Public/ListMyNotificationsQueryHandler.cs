@@ -8,17 +8,18 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ListMyNotificationsQueryHandler : IRequestHandler<ListMyNotificationsQuery, OperationResult<PagedResult<MyNotificationDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public ListMyNotificationsQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public ListMyNotificationsQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -33,7 +34,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var query = _dbContext.Notifications
+            var query = _unitOfWork.Notifications.Query()
                 .AsNoTracking()
                 .Where(x => x.CustomerId == customer.Id);
 

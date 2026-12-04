@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.OrderLines
 {
     public class SaveOrderLineCommandHandler : IRequestHandler<SaveOrderLineCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveOrderLineCommandHandler(ApplicationDbContext dbContext)
+        public SaveOrderLineCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveOrderLineCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.OrderLines
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.OrderLines.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.OrderLines.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.OrderLines
             else
             {
                 entity = new OrderLine();
-                _dbContext.OrderLines.Add(entity);
+                _unitOfWork.OrderLines.Add(entity);
             }
 
             entity.OrderId = request.Data.OrderId;
@@ -58,7 +60,7 @@ namespace KooliProjekt.Application.Features.OrderLines
             entity.Discount = request.Data.Discount;
             entity.Amount = request.Data.Amount;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -7,30 +7,31 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.WishlistItems
 {
     public class ListWishlistItemsQueryHandler : IRequestHandler<ListWishlistItemsQuery, OperationResult<PagedResult<WishlistItemListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListWishlistItemsQueryHandler(ApplicationDbContext dbContext)
+        public ListWishlistItemsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<WishlistItemListItemDto>>> Handle(ListWishlistItemsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<WishlistItemListItemDto>>();
 
-            response.Value = await _dbContext.WishlistItems
+            response.Value = await _unitOfWork.WishlistItems.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new WishlistItemListItemDto
                 {
                     Id = x.Id,
-                    WishlistName = _dbContext.Wishlists.Where(t => t.Id == x.WishlistId).Select(t => t.Name).FirstOrDefault(),
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    WishlistName = _unitOfWork.Wishlists.Query().Where(t => t.Id == x.WishlistId).Select(t => t.Name).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
                     AddedAt = x.AddedAt,
                 })
                 .GetPagedAsync(request.Page, request.PageSize);

@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ShipmentTrackings
 {
     public class ListShipmentTrackingsQueryHandler : IRequestHandler<ListShipmentTrackingsQuery, OperationResult<PagedResult<ShipmentTrackingListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListShipmentTrackingsQueryHandler(ApplicationDbContext dbContext)
+        public ListShipmentTrackingsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<ShipmentTrackingListItemDto>>> Handle(ListShipmentTrackingsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<ShipmentTrackingListItemDto>>();
 
-            response.Value = await _dbContext.ShipmentTrackings
+            response.Value = await _unitOfWork.ShipmentTrackings.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new ShipmentTrackingListItemDto

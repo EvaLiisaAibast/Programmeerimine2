@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.PriceHistories
 {
     public class SavePriceHistoryCommandHandler : IRequestHandler<SavePriceHistoryCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SavePriceHistoryCommandHandler(ApplicationDbContext dbContext)
+        public SavePriceHistoryCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SavePriceHistoryCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.PriceHistories
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.PriceHistories.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.PriceHistories.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.PriceHistories
             else
             {
                 entity = new PriceHistory();
-                _dbContext.PriceHistories.Add(entity);
+                _unitOfWork.PriceHistories.Add(entity);
             }
 
             entity.VariantId = request.Data.VariantId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.PriceHistories
             entity.ValidFrom = request.Data.ValidFrom;
             entity.ValidTo = request.Data.ValidTo;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

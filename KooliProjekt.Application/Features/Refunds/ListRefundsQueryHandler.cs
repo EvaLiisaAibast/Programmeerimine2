@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Refunds
 {
     public class ListRefundsQueryHandler : IRequestHandler<ListRefundsQuery, OperationResult<PagedResult<RefundListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListRefundsQueryHandler(ApplicationDbContext dbContext)
+        public ListRefundsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<RefundListItemDto>>> Handle(ListRefundsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<RefundListItemDto>>();
 
-            response.Value = await _dbContext.Refunds
+            response.Value = await _unitOfWork.Refunds.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new RefundListItemDto

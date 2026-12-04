@@ -5,15 +5,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ReturnLines
 {
     public class DeleteReturnLineCommandHandler : IRequestHandler<DeleteReturnLineCommand, OperationResult<bool>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public DeleteReturnLineCommandHandler(ApplicationDbContext dbContext)
+        public DeleteReturnLineCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<bool>> Handle(DeleteReturnLineCommand request, CancellationToken cancellationToken)
@@ -25,15 +27,15 @@ namespace KooliProjekt.Application.Features.ReturnLines
                 return response.AddError("Id peab olema suurem kui 0.");
             }
 
-            var entity = await _dbContext.ReturnLines.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var entity = await _unitOfWork.ReturnLines.Query().FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
             if (entity == null)
             {
                 return response.AddError("Kirjet ei leitud.");
             }
 
-            _dbContext.ReturnLines.Remove(entity);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.ReturnLines.Remove(entity);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = true;
 

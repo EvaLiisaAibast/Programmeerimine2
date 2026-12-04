@@ -4,17 +4,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProfileCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public UpdateMyProfileCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public UpdateMyProfileCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -34,7 +35,7 @@ namespace KooliProjekt.Application.Features.Public
 
             if (email != oldEmail)
             {
-                var emailTaken = await _dbContext.Customers
+                var emailTaken = await _unitOfWork.Customers.Query()
                     .AnyAsync(x => x.Email == email && x.Id != customer.Id, cancellationToken);
 
                 if (emailTaken)
@@ -50,7 +51,7 @@ namespace KooliProjekt.Application.Features.Public
             customer.Phone = request.Phone;
 
             // The login name is the e-mail address, so it has to follow the new address.
-            var user = await _dbContext.Users
+            var user = await _unitOfWork.Users.Query()
                 .FirstOrDefaultAsync(x => x.CustomerId == customer.Id, cancellationToken);
 
             if (user != null && user.UserName == oldEmail)
@@ -58,7 +59,7 @@ namespace KooliProjekt.Application.Features.Public
                 user.UserName = email;
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = customer.Id;
 

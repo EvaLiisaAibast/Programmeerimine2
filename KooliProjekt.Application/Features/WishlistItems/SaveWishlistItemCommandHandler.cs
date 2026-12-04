@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.WishlistItems
 {
     public class SaveWishlistItemCommandHandler : IRequestHandler<SaveWishlistItemCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveWishlistItemCommandHandler(ApplicationDbContext dbContext)
+        public SaveWishlistItemCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveWishlistItemCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.WishlistItems
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.WishlistItems.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.WishlistItems.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.WishlistItems
             else
             {
                 entity = new WishlistItem();
-                _dbContext.WishlistItems.Add(entity);
+                _unitOfWork.WishlistItems.Add(entity);
             }
 
             entity.WishlistId = request.Data.WishlistId;
             entity.VariantId = request.Data.VariantId;
             entity.AddedAt = request.Data.AddedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

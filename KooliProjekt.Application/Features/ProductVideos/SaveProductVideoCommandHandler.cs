@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ProductVideos
 {
     public class SaveProductVideoCommandHandler : IRequestHandler<SaveProductVideoCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveProductVideoCommandHandler(ApplicationDbContext dbContext)
+        public SaveProductVideoCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveProductVideoCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ProductVideos
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ProductVideos.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ProductVideos.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.ProductVideos
             else
             {
                 entity = new ProductVideo();
-                _dbContext.ProductVideos.Add(entity);
+                _unitOfWork.ProductVideos.Add(entity);
             }
 
             entity.ProductId = request.Data.ProductId;
             entity.Url = request.Data.Url;
             entity.Title = request.Data.Title;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

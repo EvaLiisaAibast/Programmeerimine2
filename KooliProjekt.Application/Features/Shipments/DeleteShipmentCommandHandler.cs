@@ -5,15 +5,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Shipments
 {
     public class DeleteShipmentCommandHandler : IRequestHandler<DeleteShipmentCommand, OperationResult<bool>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public DeleteShipmentCommandHandler(ApplicationDbContext dbContext)
+        public DeleteShipmentCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<bool>> Handle(DeleteShipmentCommand request, CancellationToken cancellationToken)
@@ -25,15 +27,15 @@ namespace KooliProjekt.Application.Features.Shipments
                 return response.AddError("Id peab olema suurem kui 0.");
             }
 
-            var entity = await _dbContext.Shipments.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var entity = await _unitOfWork.Shipments.Query().FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
             if (entity == null)
             {
                 return response.AddError("Kirjet ei leitud.");
             }
 
-            _dbContext.Shipments.Remove(entity);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Shipments.Remove(entity);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = true;
 

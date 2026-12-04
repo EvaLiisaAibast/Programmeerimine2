@@ -9,17 +9,18 @@ using KooliProjekt.Application.Infrastructure.Files;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ProductImages
 {
     public class AddFileCommandHandler : IRequestHandler<AddFileCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IFileClient _fileClient;
 
-        public AddFileCommandHandler(ApplicationDbContext dbContext, IFileClient fileClient)
+        public AddFileCommandHandler(IUnitOfWork unitOfWork, IFileClient fileClient)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _fileClient = fileClient;
         }
 
@@ -27,7 +28,7 @@ namespace KooliProjekt.Application.Features.ProductImages
         {
             var response = new OperationResult<int>();
 
-            var product = await _dbContext.Products.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var product = await _unitOfWork.Products.Query().FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
             if (product == null)
             {
@@ -45,7 +46,7 @@ namespace KooliProjekt.Application.Features.ProductImages
 
             if (sortOrder <= 0)
             {
-                var lastSortOrder = await _dbContext.ProductImages
+                var lastSortOrder = await _unitOfWork.ProductImages.Query()
                     .Where(x => x.ProductId == product.Id)
                     .OrderByDescending(x => x.SortOrder)
                     .Select(x => (int?)x.SortOrder)
@@ -56,7 +57,7 @@ namespace KooliProjekt.Application.Features.ProductImages
 
             if (request.IsMain)
             {
-                var currentMainImages = await _dbContext.ProductImages
+                var currentMainImages = await _unitOfWork.ProductImages.Query()
                     .Where(x => x.ProductId == product.Id && x.IsMain)
                     .ToListAsync(cancellationToken);
 
@@ -75,7 +76,7 @@ namespace KooliProjekt.Application.Features.ProductImages
                 IsMain = request.IsMain
             };
 
-            _dbContext.ProductImages.Add(entity);
+            _unitOfWork.ProductImages.Add(entity);
 
             if (entity.IsMain || string.IsNullOrWhiteSpace(product.ImageUrl))
             {
@@ -83,7 +84,7 @@ namespace KooliProjekt.Application.Features.ProductImages
                 product.ImageUrl = url;
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

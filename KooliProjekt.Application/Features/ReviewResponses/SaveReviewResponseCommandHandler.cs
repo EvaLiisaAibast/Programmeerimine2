@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ReviewResponses
 {
     public class SaveReviewResponseCommandHandler : IRequestHandler<SaveReviewResponseCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveReviewResponseCommandHandler(ApplicationDbContext dbContext)
+        public SaveReviewResponseCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveReviewResponseCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ReviewResponses
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ReviewResponses.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ReviewResponses.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ReviewResponses
             else
             {
                 entity = new ReviewResponse();
-                _dbContext.ReviewResponses.Add(entity);
+                _unitOfWork.ReviewResponses.Add(entity);
             }
 
             entity.ReviewId = request.Data.ReviewId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.ReviewResponses
             entity.Content = request.Data.Content;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

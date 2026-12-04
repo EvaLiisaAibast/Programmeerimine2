@@ -7,17 +7,18 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ListMyOrdersQueryHandler : IRequestHandler<ListMyOrdersQuery, OperationResult<PagedResult<MyOrderListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public ListMyOrdersQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public ListMyOrdersQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -32,7 +33,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            response.Value = await _dbContext.Orders
+            response.Value = await _unitOfWork.Orders.Query()
                 .AsNoTracking()
                 .Where(x => x.CustomerId == customer.Id)
                 .OrderByDescending(x => x.OrderDate)
@@ -43,7 +44,7 @@ namespace KooliProjekt.Application.Features.Public
                     OrderDate = x.OrderDate,
                     Status = x.Status,
                     Amount = x.Amount,
-                    LineCount = _dbContext.OrderLines.Count(l => l.OrderId == x.Id)
+                    LineCount = _unitOfWork.OrderLines.Query().Count(l => l.OrderId == x.Id)
                 })
                 .GetPagedAsync(request.Page, request.PageSize);
 

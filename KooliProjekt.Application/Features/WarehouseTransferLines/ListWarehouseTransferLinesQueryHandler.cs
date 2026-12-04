@@ -7,30 +7,31 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.WarehouseTransferLines
 {
     public class ListWarehouseTransferLinesQueryHandler : IRequestHandler<ListWarehouseTransferLinesQuery, OperationResult<PagedResult<WarehouseTransferLineListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListWarehouseTransferLinesQueryHandler(ApplicationDbContext dbContext)
+        public ListWarehouseTransferLinesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<WarehouseTransferLineListItemDto>>> Handle(ListWarehouseTransferLinesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<WarehouseTransferLineListItemDto>>();
 
-            response.Value = await _dbContext.WarehouseTransferLines
+            response.Value = await _unitOfWork.WarehouseTransferLines.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new WarehouseTransferLineListItemDto
                 {
                     Id = x.Id,
                     TransferId = x.TransferId,
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
                     Quantity = x.Quantity,
                 })
                 .GetPagedAsync(request.Page, request.PageSize);

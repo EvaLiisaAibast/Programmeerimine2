@@ -5,17 +5,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class SaveMyAddressCommandHandler : IRequestHandler<SaveMyAddressCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public SaveMyAddressCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public SaveMyAddressCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -34,7 +35,7 @@ namespace KooliProjekt.Application.Features.Public
 
             if (request.Id > 0)
             {
-                entity = await _dbContext.Addresses
+                entity = await _unitOfWork.Addresses.Query()
                     .FirstOrDefaultAsync(x => x.Id == request.Id && x.CustomerId == customer.Id, cancellationToken);
 
                 if (entity == null)
@@ -49,7 +50,7 @@ namespace KooliProjekt.Application.Features.Public
                     CustomerId = customer.Id
                 };
 
-                _dbContext.Addresses.Add(entity);
+                _unitOfWork.Addresses.Add(entity);
             }
 
             entity.Country = request.Country.Trim();
@@ -62,7 +63,7 @@ namespace KooliProjekt.Application.Features.Public
 
             if (request.IsDefault)
             {
-                var otherAddresses = await _dbContext.Addresses
+                var otherAddresses = await _unitOfWork.Addresses.Query()
                     .Where(x => x.CustomerId == customer.Id && x.Id != entity.Id)
                     .ToListAsync(cancellationToken);
 
@@ -72,7 +73,7 @@ namespace KooliProjekt.Application.Features.Public
                 }
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

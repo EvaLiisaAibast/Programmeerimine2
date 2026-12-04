@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Coupons
 {
     public class GetCouponQueryHandler : IRequestHandler<GetCouponQuery, OperationResult<CouponDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetCouponQueryHandler(ApplicationDbContext dbContext)
+        public GetCouponQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<CouponDto>> Handle(GetCouponQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CouponDto>();
 
-            response.Value = await _dbContext.Coupons
+            response.Value = await _unitOfWork.Coupons.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new CouponDto
                 {
                     Id = x.Id,
                     CampaignId = x.CampaignId,
-                    CampaignName = _dbContext.Campaigns.Where(t => t.Id == x.CampaignId).Select(t => t.Name).FirstOrDefault(),
+                    CampaignName = _unitOfWork.Campaigns.Query().Where(t => t.Id == x.CampaignId).Select(t => t.Name).FirstOrDefault(),
                     Code = x.Code,
                     UsageLimit = x.UsageLimit,
                     UsedCount = x.UsedCount,

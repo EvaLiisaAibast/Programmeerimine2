@@ -6,16 +6,17 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class RegisterCommandHandler : IRequestHandler<RegisterCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public RegisterCommandHandler(ApplicationDbContext dbContext)
+        public RegisterCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(RegisterCommand request, CancellationToken cancellationToken)
@@ -24,7 +25,7 @@ namespace KooliProjekt.Application.Features.Public
 
             var email = request.Email.Trim().ToLowerInvariant();
 
-            var emailTaken = await _dbContext.Customers
+            var emailTaken = await _unitOfWork.Customers.Query()
                 .AnyAsync(x => x.Email == email, cancellationToken);
 
             if (emailTaken)
@@ -32,7 +33,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Selle e-posti aadressiga klient on juba olemas.");
             }
 
-            var userNameTaken = await _dbContext.Users
+            var userNameTaken = await _unitOfWork.Users.Query()
                 .AnyAsync(x => x.UserName == email, cancellationToken);
 
             if (userNameTaken)
@@ -55,8 +56,8 @@ namespace KooliProjekt.Application.Features.Public
                 LastLogin = now
             };
 
-            _dbContext.Customers.Add(customer);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Customers.Add(customer);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             var user = new User
             {
@@ -66,8 +67,8 @@ namespace KooliProjekt.Application.Features.Public
                 CustomerId = customer.Id
             };
 
-            _dbContext.Users.Add(user);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Users.Add(user);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = customer.Id;
 

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.GiftCards
 {
     public class SaveGiftCardCommandHandler : IRequestHandler<SaveGiftCardCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveGiftCardCommandHandler(ApplicationDbContext dbContext)
+        public SaveGiftCardCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveGiftCardCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.GiftCards
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.GiftCards.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.GiftCards.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.GiftCards
             else
             {
                 entity = new GiftCard();
-                _dbContext.GiftCards.Add(entity);
+                _unitOfWork.GiftCards.Add(entity);
             }
 
             entity.Code = request.Data.Code;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.GiftCards
             entity.Balance = request.Data.Balance;
             entity.ExpiryDate = request.Data.ExpiryDate;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

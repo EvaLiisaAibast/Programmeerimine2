@@ -6,6 +6,7 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
@@ -13,12 +14,12 @@ namespace KooliProjekt.Application.Features.Public
     {
         private const string DefaultWishlistName = "Soovid";
 
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public AddWishlistItemCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public AddWishlistItemCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -33,7 +34,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var variant = await _dbContext.ProductVariants
+            var variant = await _unitOfWork.ProductVariants.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.VariantId && x.Status == "Active", cancellationToken);
 
             if (variant == null)
@@ -41,7 +42,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Valitud toode ei ole saadaval.");
             }
 
-            var product = await _dbContext.Products
+            var product = await _unitOfWork.Products.Query()
                 .FirstOrDefaultAsync(x => x.Id == variant.ProductId && x.Status == "Active", cancellationToken);
 
             if (product == null)
@@ -49,7 +50,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Valitud toode ei ole saadaval.");
             }
 
-            var wishlist = await _dbContext.Wishlists
+            var wishlist = await _unitOfWork.Wishlists.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .OrderBy(x => x.Id)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -63,11 +64,11 @@ namespace KooliProjekt.Application.Features.Public
                     CreatedAt = DateTime.UtcNow
                 };
 
-                _dbContext.Wishlists.Add(wishlist);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                _unitOfWork.Wishlists.Add(wishlist);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
-            var alreadyAdded = await _dbContext.WishlistItems
+            var alreadyAdded = await _unitOfWork.WishlistItems.Query()
                 .AnyAsync(x => x.WishlistId == wishlist.Id && x.VariantId == variant.Id, cancellationToken);
 
             if (alreadyAdded)
@@ -82,8 +83,8 @@ namespace KooliProjekt.Application.Features.Public
                 AddedAt = DateTime.UtcNow
             };
 
-            _dbContext.WishlistItems.Add(item);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.WishlistItems.Add(item);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = item.Id;
 

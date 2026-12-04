@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.StockMovements
 {
     public class SaveStockMovementCommandHandler : IRequestHandler<SaveStockMovementCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveStockMovementCommandHandler(ApplicationDbContext dbContext)
+        public SaveStockMovementCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveStockMovementCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.StockMovements
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.StockMovements.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.StockMovements.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.StockMovements
             else
             {
                 entity = new StockMovement();
-                _dbContext.StockMovements.Add(entity);
+                _unitOfWork.StockMovements.Add(entity);
             }
 
             entity.StockLevelId = request.Data.StockLevelId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.StockMovements
             entity.Reason = request.Data.Reason;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

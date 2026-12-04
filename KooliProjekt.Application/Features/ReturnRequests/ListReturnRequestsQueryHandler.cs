@@ -7,29 +7,30 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ReturnRequests
 {
     public class ListReturnRequestsQueryHandler : IRequestHandler<ListReturnRequestsQuery, OperationResult<PagedResult<ReturnRequestListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListReturnRequestsQueryHandler(ApplicationDbContext dbContext)
+        public ListReturnRequestsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<ReturnRequestListItemDto>>> Handle(ListReturnRequestsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<ReturnRequestListItemDto>>();
 
-            response.Value = await _dbContext.ReturnRequests
+            response.Value = await _unitOfWork.ReturnRequests.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new ReturnRequestListItemDto
                 {
                     Id = x.Id,
-                    OrderNumber = _dbContext.Orders.Where(t => t.Id == x.OrderId).Select(t => t.OrderNumber).FirstOrDefault(),
+                    OrderNumber = _unitOfWork.Orders.Query().Where(t => t.Id == x.OrderId).Select(t => t.OrderNumber).FirstOrDefault(),
                     Status = x.Status,
                     CreatedAt = x.CreatedAt,
                 })

@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.LoyaltyPoints
 {
     public class ListLoyaltyPointsQueryHandler : IRequestHandler<ListLoyaltyPointsQuery, OperationResult<PagedResult<LoyaltyPointsListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListLoyaltyPointsQueryHandler(ApplicationDbContext dbContext)
+        public ListLoyaltyPointsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<LoyaltyPointsListItemDto>>> Handle(ListLoyaltyPointsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<LoyaltyPointsListItemDto>>();
 
-            response.Value = await _dbContext.LoyaltyPoints
+            response.Value = await _unitOfWork.LoyaltyPoints.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new LoyaltyPointsListItemDto

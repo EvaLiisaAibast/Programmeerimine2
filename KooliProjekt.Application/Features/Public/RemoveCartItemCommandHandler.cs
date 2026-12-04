@@ -6,17 +6,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class RemoveCartItemCommandHandler : IRequestHandler<RemoveCartItemCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public RemoveCartItemCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public RemoveCartItemCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -31,11 +32,11 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var cartIds = _dbContext.ShoppingCarts
+            var cartIds = _unitOfWork.ShoppingCarts.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .Select(x => x.Id);
 
-            var item = await _dbContext.CartItems
+            var item = await _unitOfWork.CartItems.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.CartItemId && cartIds.Contains(x.CartId), cancellationToken);
 
             if (item == null)
@@ -43,9 +44,9 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Ostukorvi rida ei leitud.");
             }
 
-            _dbContext.CartItems.Remove(item);
+            _unitOfWork.CartItems.Remove(item);
 
-            var cart = await _dbContext.ShoppingCarts
+            var cart = await _unitOfWork.ShoppingCarts.Query()
                 .FirstOrDefaultAsync(x => x.Id == item.CartId, cancellationToken);
 
             if (cart != null)
@@ -53,7 +54,7 @@ namespace KooliProjekt.Application.Features.Public
                 cart.UpdatedAt = DateTime.UtcNow;
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = request.CartItemId;
 

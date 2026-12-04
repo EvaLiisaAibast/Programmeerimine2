@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.GoodsReceipts
 {
     public class ListGoodsReceiptsQueryHandler : IRequestHandler<ListGoodsReceiptsQuery, OperationResult<PagedResult<GoodsReceiptListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListGoodsReceiptsQueryHandler(ApplicationDbContext dbContext)
+        public ListGoodsReceiptsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<GoodsReceiptListItemDto>>> Handle(ListGoodsReceiptsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<GoodsReceiptListItemDto>>();
 
-            response.Value = await _dbContext.GoodsReceipts
+            response.Value = await _unitOfWork.GoodsReceipts.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new GoodsReceiptListItemDto
@@ -32,7 +33,7 @@ namespace KooliProjekt.Application.Features.GoodsReceipts
                     PurchaseOrderLineId = x.PurchaseOrderLineId,
                     Quantity = x.Quantity,
                     CreatedAt = x.CreatedAt,
-                    EmployeeName = _dbContext.Employees.Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
+                    EmployeeName = _unitOfWork.Employees.Query().Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
                 })
                 .GetPagedAsync(request.Page, request.PageSize);
 

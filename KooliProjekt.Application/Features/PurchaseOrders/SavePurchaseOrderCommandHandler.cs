@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.PurchaseOrders
 {
     public class SavePurchaseOrderCommandHandler : IRequestHandler<SavePurchaseOrderCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SavePurchaseOrderCommandHandler(ApplicationDbContext dbContext)
+        public SavePurchaseOrderCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SavePurchaseOrderCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrders
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.PurchaseOrders.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.PurchaseOrders.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrders
             else
             {
                 entity = new PurchaseOrder();
-                _dbContext.PurchaseOrders.Add(entity);
+                _unitOfWork.PurchaseOrders.Add(entity);
             }
 
             entity.SupplierId = request.Data.SupplierId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrders
             entity.ExpectedAt = request.Data.ExpectedAt;
             entity.Status = request.Data.Status;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

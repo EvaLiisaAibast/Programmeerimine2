@@ -8,17 +8,18 @@ using KooliProjekt.Application.Infrastructure.Files;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ProductImages
 {
     public class GetFileCommandHandler : IRequestHandler<GetFileCommand, OperationResult<ProductFileContentDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IFileClient _fileClient;
 
-        public GetFileCommandHandler(ApplicationDbContext dbContext, IFileClient fileClient)
+        public GetFileCommandHandler(IUnitOfWork unitOfWork, IFileClient fileClient)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _fileClient = fileClient;
         }
 
@@ -31,7 +32,7 @@ namespace KooliProjekt.Application.Features.ProductImages
                 return response.AddError("Id peab olema suurem kui 0.");
             }
 
-            var entity = await _dbContext.ProductImages
+            var entity = await _unitOfWork.ProductImages.Query()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 

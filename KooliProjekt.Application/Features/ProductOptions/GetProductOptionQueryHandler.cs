@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ProductOptions
 {
     public class GetProductOptionQueryHandler : IRequestHandler<GetProductOptionQuery, OperationResult<ProductOptionDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetProductOptionQueryHandler(ApplicationDbContext dbContext)
+        public GetProductOptionQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<ProductOptionDto>> Handle(GetProductOptionQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<ProductOptionDto>();
 
-            response.Value = await _dbContext.ProductOptions
+            response.Value = await _unitOfWork.ProductOptions.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new ProductOptionDto
                 {
                     Id = x.Id,
                     ProductId = x.ProductId,
-                    ProductName = _dbContext.Products.Where(t => t.Id == x.ProductId).Select(t => t.Name).FirstOrDefault(),
+                    ProductName = _unitOfWork.Products.Query().Where(t => t.Id == x.ProductId).Select(t => t.Name).FirstOrDefault(),
                     Name = x.Name,
                 })
                 .FirstOrDefaultAsync(cancellationToken);

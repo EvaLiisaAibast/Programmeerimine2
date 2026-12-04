@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Suppliers
 {
     public class SaveSupplierCommandHandler : IRequestHandler<SaveSupplierCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveSupplierCommandHandler(ApplicationDbContext dbContext)
+        public SaveSupplierCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveSupplierCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Suppliers
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Suppliers.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Suppliers.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Suppliers
             else
             {
                 entity = new Supplier();
-                _dbContext.Suppliers.Add(entity);
+                _unitOfWork.Suppliers.Add(entity);
             }
 
             entity.Name = request.Data.Name;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.Suppliers
             entity.Phone = request.Data.Phone;
             entity.ContractReference = request.Data.ContractReference;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

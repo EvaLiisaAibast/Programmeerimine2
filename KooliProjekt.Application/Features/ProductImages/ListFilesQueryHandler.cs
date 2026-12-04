@@ -10,17 +10,18 @@ using KooliProjekt.Application.Infrastructure.Files;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ProductImages
 {
     public class ListFilesQueryHandler : IRequestHandler<ListFilesQuery, OperationResult<IList<ProductFileDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IFileClient _fileClient;
 
-        public ListFilesQueryHandler(ApplicationDbContext dbContext, IFileClient fileClient)
+        public ListFilesQueryHandler(IUnitOfWork unitOfWork, IFileClient fileClient)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _fileClient = fileClient;
         }
 
@@ -28,7 +29,7 @@ namespace KooliProjekt.Application.Features.ProductImages
         {
             var response = new OperationResult<IList<ProductFileDto>>();
 
-            var productExists = await _dbContext.Products
+            var productExists = await _unitOfWork.Products.Query()
                 .AsNoTracking()
                 .AnyAsync(x => x.Id == request.Id, cancellationToken);
 
@@ -37,7 +38,7 @@ namespace KooliProjekt.Application.Features.ProductImages
                 return response.AddError("Toodet ei leitud.");
             }
 
-            var images = await _dbContext.ProductImages
+            var images = await _unitOfWork.ProductImages.Query()
                 .AsNoTracking()
                 .Where(x => x.ProductId == request.Id)
                 .OrderBy(x => x.SortOrder)

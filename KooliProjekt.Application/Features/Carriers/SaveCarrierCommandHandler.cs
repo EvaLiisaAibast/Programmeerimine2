@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Carriers
 {
     public class SaveCarrierCommandHandler : IRequestHandler<SaveCarrierCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCarrierCommandHandler(ApplicationDbContext dbContext)
+        public SaveCarrierCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCarrierCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Carriers
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Carriers.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Carriers.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.Carriers
             else
             {
                 entity = new Carrier();
-                _dbContext.Carriers.Add(entity);
+                _unitOfWork.Carriers.Add(entity);
             }
 
             entity.Name = request.Data.Name;
             entity.Website = request.Data.Website;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

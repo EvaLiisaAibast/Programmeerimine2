@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Suppliers
 {
     public class GetSupplierQueryHandler : IRequestHandler<GetSupplierQuery, OperationResult<SupplierDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetSupplierQueryHandler(ApplicationDbContext dbContext)
+        public GetSupplierQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<SupplierDto>> Handle(GetSupplierQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<SupplierDto>();
 
-            response.Value = await _dbContext.Suppliers
+            response.Value = await _unitOfWork.Suppliers.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new SupplierDto

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ProductOptions
 {
     public class SaveProductOptionCommandHandler : IRequestHandler<SaveProductOptionCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveProductOptionCommandHandler(ApplicationDbContext dbContext)
+        public SaveProductOptionCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveProductOptionCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ProductOptions
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ProductOptions.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ProductOptions.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.ProductOptions
             else
             {
                 entity = new ProductOption();
-                _dbContext.ProductOptions.Add(entity);
+                _unitOfWork.ProductOptions.Add(entity);
             }
 
             entity.ProductId = request.Data.ProductId;
             entity.Name = request.Data.Name;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.WarehouseTransfers
 {
     public class SaveWarehouseTransferCommandHandler : IRequestHandler<SaveWarehouseTransferCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveWarehouseTransferCommandHandler(ApplicationDbContext dbContext)
+        public SaveWarehouseTransferCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveWarehouseTransferCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.WarehouseTransfers
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.WarehouseTransfers.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.WarehouseTransfers.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.WarehouseTransfers
             else
             {
                 entity = new WarehouseTransfer();
-                _dbContext.WarehouseTransfers.Add(entity);
+                _unitOfWork.WarehouseTransfers.Add(entity);
             }
 
             entity.FromWarehouseId = request.Data.FromWarehouseId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.WarehouseTransfers
             entity.CreatedAt = request.Data.CreatedAt;
             entity.CompletedAt = request.Data.CompletedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

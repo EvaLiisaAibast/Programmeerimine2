@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Customers
 {
     public class ListCustomersQueryHandler : IRequestHandler<ListCustomersQuery, OperationResult<PagedResult<CustomerListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListCustomersQueryHandler(ApplicationDbContext dbContext)
+        public ListCustomersQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<CustomerListItemDto>>> Handle(ListCustomersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<CustomerListItemDto>>();
 
-            response.Value = await _dbContext.Customers
+            response.Value = await _unitOfWork.Customers.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CustomerListItemDto

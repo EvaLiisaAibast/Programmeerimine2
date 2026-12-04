@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.PurchaseOrderLines
 {
     public class SavePurchaseOrderLineCommandHandler : IRequestHandler<SavePurchaseOrderLineCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SavePurchaseOrderLineCommandHandler(ApplicationDbContext dbContext)
+        public SavePurchaseOrderLineCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SavePurchaseOrderLineCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrderLines
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.PurchaseOrderLines.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.PurchaseOrderLines.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrderLines
             else
             {
                 entity = new PurchaseOrderLine();
-                _dbContext.PurchaseOrderLines.Add(entity);
+                _unitOfWork.PurchaseOrderLines.Add(entity);
             }
 
             entity.PurchaseOrderId = request.Data.PurchaseOrderId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.PurchaseOrderLines
             entity.ReceivedQuantity = request.Data.ReceivedQuantity;
             entity.PurchasePrice = request.Data.PurchasePrice;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Addresses
 {
     public class SaveAddressCommandHandler : IRequestHandler<SaveAddressCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveAddressCommandHandler(ApplicationDbContext dbContext)
+        public SaveAddressCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveAddressCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Addresses
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Addresses.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Addresses.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Addresses
             else
             {
                 entity = new Address();
-                _dbContext.Addresses.Add(entity);
+                _unitOfWork.Addresses.Add(entity);
             }
 
             entity.CustomerId = request.Data.CustomerId;
@@ -57,7 +59,7 @@ namespace KooliProjekt.Application.Features.Addresses
             entity.Apartment = request.Data.Apartment;
             entity.IsDefault = request.Data.IsDefault;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

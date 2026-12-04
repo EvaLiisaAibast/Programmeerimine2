@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.SupportTickets
 {
     public class SaveSupportTicketCommandHandler : IRequestHandler<SaveSupportTicketCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveSupportTicketCommandHandler(ApplicationDbContext dbContext)
+        public SaveSupportTicketCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveSupportTicketCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.SupportTickets
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.SupportTickets.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.SupportTickets.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.SupportTickets
             else
             {
                 entity = new SupportTicket();
-                _dbContext.SupportTickets.Add(entity);
+                _unitOfWork.SupportTickets.Add(entity);
             }
 
             entity.CustomerId = request.Data.CustomerId;
@@ -56,7 +58,7 @@ namespace KooliProjekt.Application.Features.SupportTickets
             entity.CreatedAt = request.Data.CreatedAt;
             entity.ClosedAt = request.Data.ClosedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

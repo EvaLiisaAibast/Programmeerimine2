@@ -6,32 +6,37 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Brands
 {
     public class GetBrandQueryHandler : IRequestHandler<GetBrandQuery, OperationResult<BrandDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetBrandQueryHandler(ApplicationDbContext dbContext)
+        public GetBrandQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<BrandDto>> Handle(GetBrandQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<BrandDto>();
 
-            response.Value = await _dbContext.Brands
-                .AsNoTracking()
-                .Where(x => x.Id == request.Id)
-                .Select(x => new BrandDto
-                {
-                    Id = x.Id,
-                    Name = x.Name,
-                    Website = x.Website,
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            // The repository returns the entity, the handler turns it into a DTO.
+            var entity = await _unitOfWork.Brands.Get(request.Id, cancellationToken);
+
+            if (entity == null)
+            {
+                return response;
+            }
+
+            response.Value = new BrandDto
+            {
+                Id = entity.Id,
+                Name = entity.Name,
+                Website = entity.Website,
+            };
 
             return response;
         }

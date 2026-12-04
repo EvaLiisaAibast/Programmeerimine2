@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Shipments
 {
     public class SaveShipmentCommandHandler : IRequestHandler<SaveShipmentCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveShipmentCommandHandler(ApplicationDbContext dbContext)
+        public SaveShipmentCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveShipmentCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Shipments
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Shipments.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Shipments.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Shipments
             else
             {
                 entity = new Shipment();
-                _dbContext.Shipments.Add(entity);
+                _unitOfWork.Shipments.Add(entity);
             }
 
             entity.OrderId = request.Data.OrderId;
@@ -57,7 +59,7 @@ namespace KooliProjekt.Application.Features.Shipments
             entity.DeliveredAt = request.Data.DeliveredAt;
             entity.Status = request.Data.Status;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

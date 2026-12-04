@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ExchangeRates
 {
     public class SaveExchangeRateCommandHandler : IRequestHandler<SaveExchangeRateCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveExchangeRateCommandHandler(ApplicationDbContext dbContext)
+        public SaveExchangeRateCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveExchangeRateCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ExchangeRates
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ExchangeRates.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ExchangeRates.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ExchangeRates
             else
             {
                 entity = new ExchangeRate();
-                _dbContext.ExchangeRates.Add(entity);
+                _unitOfWork.ExchangeRates.Add(entity);
             }
 
             entity.FromCurrencyId = request.Data.FromCurrencyId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.ExchangeRates
             entity.ValidFrom = request.Data.ValidFrom;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

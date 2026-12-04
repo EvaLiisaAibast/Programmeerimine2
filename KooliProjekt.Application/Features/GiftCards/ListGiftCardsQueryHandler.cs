@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.GiftCards
 {
     public class ListGiftCardsQueryHandler : IRequestHandler<ListGiftCardsQuery, OperationResult<PagedResult<GiftCardListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListGiftCardsQueryHandler(ApplicationDbContext dbContext)
+        public ListGiftCardsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<GiftCardListItemDto>>> Handle(ListGiftCardsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<GiftCardListItemDto>>();
 
-            response.Value = await _dbContext.GiftCards
+            response.Value = await _unitOfWork.GiftCards.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new GiftCardListItemDto

@@ -6,17 +6,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class UpdateCartItemQuantityCommandHandler : IRequestHandler<UpdateCartItemQuantityCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public UpdateCartItemQuantityCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public UpdateCartItemQuantityCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -31,11 +32,11 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var cartIds = _dbContext.ShoppingCarts
+            var cartIds = _unitOfWork.ShoppingCarts.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .Select(x => x.Id);
 
-            var item = await _dbContext.CartItems
+            var item = await _unitOfWork.CartItems.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.CartItemId && cartIds.Contains(x.CartId), cancellationToken);
 
             if (item == null)
@@ -43,7 +44,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Ostukorvi rida ei leitud.");
             }
 
-            var available = await _dbContext.StockLevels
+            var available = await _unitOfWork.StockLevels.Query()
                 .Where(x => x.VariantId == item.VariantId)
                 .SumAsync(x => (int?)x.Quantity, cancellationToken) ?? 0;
 
@@ -54,7 +55,7 @@ namespace KooliProjekt.Application.Features.Public
 
             item.Quantity = request.Quantity;
 
-            var cart = await _dbContext.ShoppingCarts
+            var cart = await _unitOfWork.ShoppingCarts.Query()
                 .FirstOrDefaultAsync(x => x.Id == item.CartId, cancellationToken);
 
             if (cart != null)
@@ -62,7 +63,7 @@ namespace KooliProjekt.Application.Features.Public
                 cart.UpdatedAt = DateTime.UtcNow;
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = item.Id;
 

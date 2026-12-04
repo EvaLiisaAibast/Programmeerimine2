@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Payments
 {
     public class SavePaymentCommandHandler : IRequestHandler<SavePaymentCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SavePaymentCommandHandler(ApplicationDbContext dbContext)
+        public SavePaymentCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SavePaymentCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Payments
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Payments.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Payments.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Payments
             else
             {
                 entity = new Payment();
-                _dbContext.Payments.Add(entity);
+                _unitOfWork.Payments.Add(entity);
             }
 
             entity.OrderId = request.Data.OrderId;
@@ -55,7 +57,7 @@ namespace KooliProjekt.Application.Features.Payments
             entity.TransactionReference = request.Data.TransactionReference;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

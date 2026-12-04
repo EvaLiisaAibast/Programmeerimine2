@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ProductImages
 {
     public class SaveProductImageCommandHandler : IRequestHandler<SaveProductImageCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveProductImageCommandHandler(ApplicationDbContext dbContext)
+        public SaveProductImageCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveProductImageCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ProductImages
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ProductImages.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ProductImages.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ProductImages
             else
             {
                 entity = new ProductImage();
-                _dbContext.ProductImages.Add(entity);
+                _unitOfWork.ProductImages.Add(entity);
             }
 
             entity.ProductId = request.Data.ProductId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.ProductImages
             entity.SortOrder = request.Data.SortOrder;
             entity.IsMain = request.Data.IsMain;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Warehouses
 {
     public class GetWarehouseQueryHandler : IRequestHandler<GetWarehouseQuery, OperationResult<WarehouseDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetWarehouseQueryHandler(ApplicationDbContext dbContext)
+        public GetWarehouseQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<WarehouseDto>> Handle(GetWarehouseQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<WarehouseDto>();
 
-            response.Value = await _dbContext.Warehouses
+            response.Value = await _unitOfWork.Warehouses.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new WarehouseDto
@@ -30,7 +31,7 @@ namespace KooliProjekt.Application.Features.Warehouses
                     Id = x.Id,
                     Name = x.Name,
                     AddressId = x.AddressId,
-                    AddressName = _dbContext.Addresses.Where(t => t.Id == x.AddressId).Select(t => t.Street + " " + t.HouseNumber + ", " + t.City).FirstOrDefault(),
+                    AddressName = _unitOfWork.Addresses.Query().Where(t => t.Id == x.AddressId).Select(t => t.Street + " " + t.HouseNumber + ", " + t.City).FirstOrDefault(),
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 

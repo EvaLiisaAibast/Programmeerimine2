@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.StockMovements
 {
     public class GetStockMovementQueryHandler : IRequestHandler<GetStockMovementQuery, OperationResult<StockMovementDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetStockMovementQueryHandler(ApplicationDbContext dbContext)
+        public GetStockMovementQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<StockMovementDto>> Handle(GetStockMovementQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<StockMovementDto>();
 
-            response.Value = await _dbContext.StockMovements
+            response.Value = await _unitOfWork.StockMovements.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new StockMovementDto

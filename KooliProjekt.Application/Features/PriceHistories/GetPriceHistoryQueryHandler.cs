@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.PriceHistories
 {
     public class GetPriceHistoryQueryHandler : IRequestHandler<GetPriceHistoryQuery, OperationResult<PriceHistoryDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetPriceHistoryQueryHandler(ApplicationDbContext dbContext)
+        public GetPriceHistoryQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PriceHistoryDto>> Handle(GetPriceHistoryQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PriceHistoryDto>();
 
-            response.Value = await _dbContext.PriceHistories
+            response.Value = await _unitOfWork.PriceHistories.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new PriceHistoryDto
                 {
                     Id = x.Id,
                     VariantId = x.VariantId,
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
                     CurrentPrice = x.CurrentPrice,
                     ValidFrom = x.ValidFrom,
                     ValidTo = x.ValidTo,

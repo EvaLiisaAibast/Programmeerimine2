@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Orders
 {
     public class GetOrderQueryHandler : IRequestHandler<GetOrderQuery, OperationResult<OrderDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetOrderQueryHandler(ApplicationDbContext dbContext)
+        public GetOrderQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<OrderDto>> Handle(GetOrderQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<OrderDto>();
 
-            response.Value = await _dbContext.Orders
+            response.Value = await _unitOfWork.Orders.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new OrderDto
@@ -30,7 +31,7 @@ namespace KooliProjekt.Application.Features.Orders
                     Id = x.Id,
                     OrderNumber = x.OrderNumber,
                     CustomerId = x.CustomerId,
-                    CustomerName = _dbContext.Customers.Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
+                    CustomerName = _unitOfWork.Customers.Query().Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
                     InvoiceAddressId = x.InvoiceAddressId,
                     DeliveryAddressId = x.DeliveryAddressId,
                     OrderDate = x.OrderDate,
@@ -43,7 +44,7 @@ namespace KooliProjekt.Application.Features.Orders
                     ShippingCost = x.ShippingCost,
                     Amount = x.Amount,
                     Status = x.Status,
-                    Lines = _dbContext.OrderLines
+                    Lines = _unitOfWork.OrderLines.Query()
                         .Where(c => c.OrderId == x.Id)
                         .OrderBy(c => c.Id)
                         .Select(c => new OrderLineDto

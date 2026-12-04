@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.GoodsReceipts
 {
     public class SaveGoodsReceiptCommandHandler : IRequestHandler<SaveGoodsReceiptCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveGoodsReceiptCommandHandler(ApplicationDbContext dbContext)
+        public SaveGoodsReceiptCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveGoodsReceiptCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.GoodsReceipts
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.GoodsReceipts.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.GoodsReceipts.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.GoodsReceipts
             else
             {
                 entity = new GoodsReceipt();
-                _dbContext.GoodsReceipts.Add(entity);
+                _unitOfWork.GoodsReceipts.Add(entity);
             }
 
             entity.PurchaseOrderLineId = request.Data.PurchaseOrderLineId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.GoodsReceipts
             entity.CreatedAt = request.Data.CreatedAt;
             entity.EmployeeId = request.Data.EmployeeId;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

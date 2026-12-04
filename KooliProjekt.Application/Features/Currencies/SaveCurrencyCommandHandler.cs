@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Currencies
 {
     public class SaveCurrencyCommandHandler : IRequestHandler<SaveCurrencyCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCurrencyCommandHandler(ApplicationDbContext dbContext)
+        public SaveCurrencyCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCurrencyCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Currencies
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Currencies.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Currencies.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.Currencies
             else
             {
                 entity = new Currency();
-                _dbContext.Currencies.Add(entity);
+                _unitOfWork.Currencies.Add(entity);
             }
 
             entity.Code = request.Data.Code;
             entity.Name = request.Data.Name;
             entity.Symbol = request.Data.Symbol;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

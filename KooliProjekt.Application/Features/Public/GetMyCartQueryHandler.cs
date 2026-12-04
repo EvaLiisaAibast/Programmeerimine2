@@ -6,6 +6,7 @@ using KooliProjekt.Application.Features.Public.Dtos;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
@@ -14,12 +15,12 @@ namespace KooliProjekt.Application.Features.Public
         private const decimal ShippingCost = 4.99m;
         private const decimal FreeShippingFrom = 100m;
 
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public GetMyCartQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public GetMyCartQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -34,7 +35,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var cart = await _dbContext.ShoppingCarts
+            var cart = await _unitOfWork.ShoppingCarts.Query()
                 .AsNoTracking()
                 .Where(x => x.CustomerId == customer.Id)
                 .OrderByDescending(x => x.UpdatedAt)
@@ -47,9 +48,9 @@ namespace KooliProjekt.Application.Features.Public
                 return response;
             }
 
-            var items = await (from item in _dbContext.CartItems.AsNoTracking()
-                               join variant in _dbContext.ProductVariants on item.VariantId equals variant.Id
-                               join product in _dbContext.Products on variant.ProductId equals product.Id
+            var items = await (from item in _unitOfWork.CartItems.Query().AsNoTracking()
+                               join variant in _unitOfWork.ProductVariants.Query() on item.VariantId equals variant.Id
+                               join product in _unitOfWork.Products.Query() on variant.ProductId equals product.Id
                                where item.CartId == cart.Id
                                orderby item.Id
                                select new MyCartItemDto
@@ -61,7 +62,7 @@ namespace KooliProjekt.Application.Features.Public
                                    Quantity = item.Quantity,
                                    UnitPrice = item.UnitPrice,
                                    LineTotal = item.Quantity * item.UnitPrice,
-                                   AvailableQuantity = _dbContext.StockLevels
+                                   AvailableQuantity = _unitOfWork.StockLevels.Query()
                                        .Where(s => s.VariantId == variant.Id)
                                        .Sum(s => (int?)s.Quantity) ?? 0
                                })

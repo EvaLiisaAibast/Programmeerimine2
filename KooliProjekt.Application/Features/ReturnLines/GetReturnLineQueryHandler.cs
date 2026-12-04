@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ReturnLines
 {
     public class GetReturnLineQueryHandler : IRequestHandler<GetReturnLineQuery, OperationResult<ReturnLineDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetReturnLineQueryHandler(ApplicationDbContext dbContext)
+        public GetReturnLineQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<ReturnLineDto>> Handle(GetReturnLineQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<ReturnLineDto>();
 
-            response.Value = await _dbContext.ReturnLines
+            response.Value = await _unitOfWork.ReturnLines.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new ReturnLineDto

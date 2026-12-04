@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.AuditLogs
 {
     public class SaveAuditLogCommandHandler : IRequestHandler<SaveAuditLogCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveAuditLogCommandHandler(ApplicationDbContext dbContext)
+        public SaveAuditLogCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveAuditLogCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.AuditLogs
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.AuditLogs.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.AuditLogs.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.AuditLogs
             else
             {
                 entity = new AuditLog();
-                _dbContext.AuditLogs.Add(entity);
+                _unitOfWork.AuditLogs.Add(entity);
             }
 
             entity.EmployeeId = request.Data.EmployeeId;
@@ -57,7 +59,7 @@ namespace KooliProjekt.Application.Features.AuditLogs
             entity.IpAddress = request.Data.IpAddress;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

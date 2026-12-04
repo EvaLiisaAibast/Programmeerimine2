@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ReviewImages
 {
     public class SaveReviewImageCommandHandler : IRequestHandler<SaveReviewImageCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveReviewImageCommandHandler(ApplicationDbContext dbContext)
+        public SaveReviewImageCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveReviewImageCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ReviewImages
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ReviewImages.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ReviewImages.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.ReviewImages
             else
             {
                 entity = new ReviewImage();
-                _dbContext.ReviewImages.Add(entity);
+                _unitOfWork.ReviewImages.Add(entity);
             }
 
             entity.ReviewId = request.Data.ReviewId;
             entity.Url = request.Data.Url;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

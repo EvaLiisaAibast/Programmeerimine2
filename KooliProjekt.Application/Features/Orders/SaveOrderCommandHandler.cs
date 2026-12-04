@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Orders
 {
     public class SaveOrderCommandHandler : IRequestHandler<SaveOrderCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveOrderCommandHandler(ApplicationDbContext dbContext)
+        public SaveOrderCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveOrderCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Orders
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Orders.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Orders.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Orders
             else
             {
                 entity = new Order();
-                _dbContext.Orders.Add(entity);
+                _unitOfWork.Orders.Add(entity);
             }
 
             entity.OrderNumber = request.Data.OrderNumber;
@@ -63,7 +65,7 @@ namespace KooliProjekt.Application.Features.Orders
             entity.Amount = request.Data.Amount;
             entity.Status = request.Data.Status;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

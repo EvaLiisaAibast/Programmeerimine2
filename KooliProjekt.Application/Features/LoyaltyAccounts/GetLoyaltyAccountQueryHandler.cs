@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.LoyaltyAccounts
 {
     public class GetLoyaltyAccountQueryHandler : IRequestHandler<GetLoyaltyAccountQuery, OperationResult<LoyaltyAccountDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetLoyaltyAccountQueryHandler(ApplicationDbContext dbContext)
+        public GetLoyaltyAccountQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<LoyaltyAccountDto>> Handle(GetLoyaltyAccountQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<LoyaltyAccountDto>();
 
-            response.Value = await _dbContext.LoyaltyAccounts
+            response.Value = await _unitOfWork.LoyaltyAccounts.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new LoyaltyAccountDto
                 {
                     Id = x.Id,
                     CustomerId = x.CustomerId,
-                    CustomerName = _dbContext.Customers.Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
+                    CustomerName = _unitOfWork.Customers.Query().Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
                     Balance = x.Balance,
                     CreatedAt = x.CreatedAt,
                 })

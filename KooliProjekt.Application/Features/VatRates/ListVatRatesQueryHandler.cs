@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.VatRates
 {
     public class ListVatRatesQueryHandler : IRequestHandler<ListVatRatesQuery, OperationResult<PagedResult<VatRateListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListVatRatesQueryHandler(ApplicationDbContext dbContext)
+        public ListVatRatesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<VatRateListItemDto>>> Handle(ListVatRatesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<VatRateListItemDto>>();
 
-            response.Value = await _dbContext.VatRates
+            response.Value = await _unitOfWork.VatRates.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new VatRateListItemDto

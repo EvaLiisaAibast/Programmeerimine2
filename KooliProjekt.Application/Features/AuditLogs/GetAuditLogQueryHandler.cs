@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.AuditLogs
 {
     public class GetAuditLogQueryHandler : IRequestHandler<GetAuditLogQuery, OperationResult<AuditLogDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetAuditLogQueryHandler(ApplicationDbContext dbContext)
+        public GetAuditLogQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<AuditLogDto>> Handle(GetAuditLogQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<AuditLogDto>();
 
-            response.Value = await _dbContext.AuditLogs
+            response.Value = await _unitOfWork.AuditLogs.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new AuditLogDto
                 {
                     Id = x.Id,
                     EmployeeId = x.EmployeeId,
-                    EmployeeName = _dbContext.Employees.Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
+                    EmployeeName = _unitOfWork.Employees.Query().Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
                     ObjectType = x.ObjectType,
                     ObjectId = x.ObjectId,
                     Action = x.Action,

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.OrderStatusHistories
 {
     public class SaveOrderStatusHistoryCommandHandler : IRequestHandler<SaveOrderStatusHistoryCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveOrderStatusHistoryCommandHandler(ApplicationDbContext dbContext)
+        public SaveOrderStatusHistoryCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveOrderStatusHistoryCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.OrderStatusHistories
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.OrderStatusHistories.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.OrderStatusHistories.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.OrderStatusHistories
             else
             {
                 entity = new OrderStatusHistory();
-                _dbContext.OrderStatusHistories.Add(entity);
+                _unitOfWork.OrderStatusHistories.Add(entity);
             }
 
             entity.OrderId = request.Data.OrderId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.OrderStatusHistories
             entity.ModifiedAt = request.Data.ModifiedAt;
             entity.ChangedBy = request.Data.ChangedBy;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

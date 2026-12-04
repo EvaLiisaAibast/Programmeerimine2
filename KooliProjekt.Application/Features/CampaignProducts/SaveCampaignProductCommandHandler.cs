@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.CampaignProducts
 {
     public class SaveCampaignProductCommandHandler : IRequestHandler<SaveCampaignProductCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCampaignProductCommandHandler(ApplicationDbContext dbContext)
+        public SaveCampaignProductCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCampaignProductCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.CampaignProducts
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.CampaignProducts.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.CampaignProducts.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.CampaignProducts
             else
             {
                 entity = new CampaignProduct();
-                _dbContext.CampaignProducts.Add(entity);
+                _unitOfWork.CampaignProducts.Add(entity);
             }
 
             entity.CampaignId = request.Data.CampaignId;
             entity.ProductId = request.Data.ProductId;
             entity.DiscountPercent = request.Data.DiscountPercent;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

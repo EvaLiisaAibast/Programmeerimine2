@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.VatRates
 {
     public class GetVatRateQueryHandler : IRequestHandler<GetVatRateQuery, OperationResult<VatRateDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetVatRateQueryHandler(ApplicationDbContext dbContext)
+        public GetVatRateQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<VatRateDto>> Handle(GetVatRateQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<VatRateDto>();
 
-            response.Value = await _dbContext.VatRates
+            response.Value = await _unitOfWork.VatRates.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new VatRateDto

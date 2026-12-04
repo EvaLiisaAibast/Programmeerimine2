@@ -7,29 +7,30 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.OptionValues
 {
     public class ListOptionValuesQueryHandler : IRequestHandler<ListOptionValuesQuery, OperationResult<PagedResult<OptionValueListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListOptionValuesQueryHandler(ApplicationDbContext dbContext)
+        public ListOptionValuesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<OptionValueListItemDto>>> Handle(ListOptionValuesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<OptionValueListItemDto>>();
 
-            response.Value = await _dbContext.OptionValues
+            response.Value = await _unitOfWork.OptionValues.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new OptionValueListItemDto
                 {
                     Id = x.Id,
-                    ProductOptionName = _dbContext.ProductOptions.Where(t => t.Id == x.ProductOptionId).Select(t => t.Name).FirstOrDefault(),
+                    ProductOptionName = _unitOfWork.ProductOptions.Query().Where(t => t.Id == x.ProductOptionId).Select(t => t.Name).FirstOrDefault(),
                     Value = x.Value,
                 })
                 .GetPagedAsync(request.Page, request.PageSize);

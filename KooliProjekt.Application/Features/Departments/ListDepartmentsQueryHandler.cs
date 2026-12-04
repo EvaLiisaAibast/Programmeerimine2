@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Departments
 {
     public class ListDepartmentsQueryHandler : IRequestHandler<ListDepartmentsQuery, OperationResult<PagedResult<DepartmentListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListDepartmentsQueryHandler(ApplicationDbContext dbContext)
+        public ListDepartmentsQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<DepartmentListItemDto>>> Handle(ListDepartmentsQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<DepartmentListItemDto>>();
 
-            response.Value = await _dbContext.Departments
+            response.Value = await _unitOfWork.Departments.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new DepartmentListItemDto

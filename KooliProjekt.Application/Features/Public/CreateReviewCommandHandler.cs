@@ -6,17 +6,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class CreateReviewCommandHandler : IRequestHandler<CreateReviewCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public CreateReviewCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public CreateReviewCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -31,8 +32,8 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var line = await (from orderLine in _dbContext.OrderLines
-                              join order in _dbContext.Orders on orderLine.OrderId equals order.Id
+            var line = await (from orderLine in _unitOfWork.OrderLines.Query()
+                              join order in _unitOfWork.Orders.Query() on orderLine.OrderId equals order.Id
                               where orderLine.Id == request.OrderLineId && order.CustomerId == customer.Id
                               select new
                               {
@@ -52,7 +53,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Arvustada saab ainult kättesaadud tellimust.");
             }
 
-            var alreadyReviewed = await _dbContext.Reviews
+            var alreadyReviewed = await _unitOfWork.Reviews.Query()
                 .AnyAsync(x => x.OrderLineId == line.Id, cancellationToken);
 
             if (alreadyReviewed)
@@ -72,8 +73,8 @@ namespace KooliProjekt.Application.Features.Public
                 Status = "Ootel"
             };
 
-            _dbContext.Reviews.Add(review);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Reviews.Add(review);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = review.Id;
 

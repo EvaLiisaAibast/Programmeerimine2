@@ -6,17 +6,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public AddToCartCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public AddToCartCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -36,7 +37,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.AccountBlocked);
             }
 
-            var variant = await _dbContext.ProductVariants
+            var variant = await _unitOfWork.ProductVariants.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.VariantId && x.Status == "Active", cancellationToken);
 
             if (variant == null)
@@ -44,7 +45,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Valitud toode ei ole saadaval.");
             }
 
-            var productIsActive = await _dbContext.Products
+            var productIsActive = await _unitOfWork.Products.Query()
                 .AnyAsync(x => x.Id == variant.ProductId && x.Status == "Active", cancellationToken);
 
             if (!productIsActive)
@@ -52,7 +53,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Valitud toode ei ole saadaval.");
             }
 
-            var available = await _dbContext.StockLevels
+            var available = await _unitOfWork.StockLevels.Query()
                 .Where(x => x.VariantId == variant.Id)
                 .SumAsync(x => (int?)x.Quantity, cancellationToken) ?? 0;
 
@@ -63,7 +64,7 @@ namespace KooliProjekt.Application.Features.Public
 
             var now = DateTime.UtcNow;
 
-            var cart = await _dbContext.ShoppingCarts
+            var cart = await _unitOfWork.ShoppingCarts.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .OrderByDescending(x => x.UpdatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -77,11 +78,11 @@ namespace KooliProjekt.Application.Features.Public
                     UpdatedAt = now
                 };
 
-                _dbContext.ShoppingCarts.Add(cart);
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                _unitOfWork.ShoppingCarts.Add(cart);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
-            var alreadyInCart = await _dbContext.CartItems
+            var alreadyInCart = await _unitOfWork.CartItems.Query()
                 .AnyAsync(x => x.CartId == cart.Id && x.VariantId == variant.Id, cancellationToken);
 
             if (alreadyInCart)
@@ -97,10 +98,10 @@ namespace KooliProjekt.Application.Features.Public
                 UnitPrice = variant.Price
             };
 
-            _dbContext.CartItems.Add(item);
+            _unitOfWork.CartItems.Add(item);
             cart.UpdatedAt = now;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = item.Id;
 

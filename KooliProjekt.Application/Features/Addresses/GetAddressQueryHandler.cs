@@ -6,30 +6,31 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Addresses
 {
     public class GetAddressQueryHandler : IRequestHandler<GetAddressQuery, OperationResult<AddressDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetAddressQueryHandler(ApplicationDbContext dbContext)
+        public GetAddressQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<AddressDto>> Handle(GetAddressQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<AddressDto>();
 
-            response.Value = await _dbContext.Addresses
+            response.Value = await _unitOfWork.Addresses.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new AddressDto
                 {
                     Id = x.Id,
                     CustomerId = x.CustomerId,
-                    CustomerName = _dbContext.Customers.Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
+                    CustomerName = _unitOfWork.Customers.Query().Where(t => t.Id == x.CustomerId).Select(t => t.FirstName + " " + t.LastName).FirstOrDefault(),
                     Country = x.Country,
                     City = x.City,
                     PostalCode = x.PostalCode,

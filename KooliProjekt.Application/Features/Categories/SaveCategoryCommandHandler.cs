@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Categories
 {
     public class SaveCategoryCommandHandler : IRequestHandler<SaveCategoryCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCategoryCommandHandler(ApplicationDbContext dbContext)
+        public SaveCategoryCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCategoryCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Categories
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Categories.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Categories.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.Categories
             else
             {
                 entity = new Category();
-                _dbContext.Categories.Add(entity);
+                _unitOfWork.Categories.Add(entity);
             }
 
             entity.ParentCategoryId = request.Data.ParentCategoryId;
             entity.Name = request.Data.Name;
             entity.Description = request.Data.Description;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

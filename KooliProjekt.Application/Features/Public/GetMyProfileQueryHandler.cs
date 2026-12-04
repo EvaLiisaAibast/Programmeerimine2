@@ -6,17 +6,18 @@ using KooliProjekt.Application.Features.Public.Dtos;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class GetMyProfileQueryHandler : IRequestHandler<GetMyProfileQuery, OperationResult<MyProfileDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public GetMyProfileQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public GetMyProfileQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -41,7 +42,7 @@ namespace KooliProjekt.Application.Features.Public
                 Status = customer.Status,
                 CreatedAt = customer.CreatedAt,
                 LastLogin = customer.LastLogin,
-                Addresses = await _dbContext.Addresses
+                Addresses = await _unitOfWork.Addresses.Query()
                     .AsNoTracking()
                     .Where(x => x.CustomerId == customer.Id)
                     .OrderByDescending(x => x.IsDefault)

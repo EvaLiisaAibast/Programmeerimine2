@@ -7,23 +7,24 @@ using KooliProjekt.Application.Features.Public.Dtos;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ListPublicCategoriesQueryHandler : IRequestHandler<ListPublicCategoriesQuery, OperationResult<IList<PublicCategoryDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListPublicCategoriesQueryHandler(ApplicationDbContext dbContext)
+        public ListPublicCategoriesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<IList<PublicCategoryDto>>> Handle(ListPublicCategoriesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<IList<PublicCategoryDto>>();
 
-            response.Value = await _dbContext.Categories
+            response.Value = await _unitOfWork.Categories.Query()
                 .AsNoTracking()
                 .OrderBy(x => x.Name)
                 .Select(x => new PublicCategoryDto
@@ -31,7 +32,7 @@ namespace KooliProjekt.Application.Features.Public
                     Id = x.Id,
                     Name = x.Name,
                     Description = x.Description,
-                    ProductCount = _dbContext.Products.Count(p => p.CategoryId == x.Id && p.Status == "Active")
+                    ProductCount = _unitOfWork.Products.Query().Count(p => p.CategoryId == x.Id && p.Status == "Active")
                 })
                 .ToListAsync(cancellationToken);
 

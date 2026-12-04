@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.GoodsReceipts
 {
     public class GetGoodsReceiptQueryHandler : IRequestHandler<GetGoodsReceiptQuery, OperationResult<GoodsReceiptDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetGoodsReceiptQueryHandler(ApplicationDbContext dbContext)
+        public GetGoodsReceiptQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<GoodsReceiptDto>> Handle(GetGoodsReceiptQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<GoodsReceiptDto>();
 
-            response.Value = await _dbContext.GoodsReceipts
+            response.Value = await _unitOfWork.GoodsReceipts.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new GoodsReceiptDto
@@ -32,7 +33,7 @@ namespace KooliProjekt.Application.Features.GoodsReceipts
                     Quantity = x.Quantity,
                     CreatedAt = x.CreatedAt,
                     EmployeeId = x.EmployeeId,
-                    EmployeeName = _dbContext.Employees.Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
+                    EmployeeName = _unitOfWork.Employees.Query().Where(t => t.Id == x.EmployeeId).Select(t => t.Name).FirstOrDefault(),
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 

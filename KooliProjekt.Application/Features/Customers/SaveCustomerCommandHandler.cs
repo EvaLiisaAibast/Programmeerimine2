@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Customers
 {
     public class SaveCustomerCommandHandler : IRequestHandler<SaveCustomerCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCustomerCommandHandler(ApplicationDbContext dbContext)
+        public SaveCustomerCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCustomerCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Customers
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Customers.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Customers.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.Customers
             else
             {
                 entity = new Customer();
-                _dbContext.Customers.Add(entity);
+                _unitOfWork.Customers.Add(entity);
                 entity.PasswordHash = string.Empty;
             }
 
@@ -57,7 +59,7 @@ namespace KooliProjekt.Application.Features.Customers
             entity.CreatedAt = request.Data.CreatedAt;
             entity.LastLogin = request.Data.LastLogin;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

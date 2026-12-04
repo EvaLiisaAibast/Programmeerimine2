@@ -7,30 +7,31 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.ExchangeRates
 {
     public class ListExchangeRatesQueryHandler : IRequestHandler<ListExchangeRatesQuery, OperationResult<PagedResult<ExchangeRateListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListExchangeRatesQueryHandler(ApplicationDbContext dbContext)
+        public ListExchangeRatesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<ExchangeRateListItemDto>>> Handle(ListExchangeRatesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<ExchangeRateListItemDto>>();
 
-            response.Value = await _dbContext.ExchangeRates
+            response.Value = await _unitOfWork.ExchangeRates.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new ExchangeRateListItemDto
                 {
                     Id = x.Id,
-                    FromCurrencyCode = _dbContext.Currencies.Where(t => t.Id == x.FromCurrencyId).Select(t => t.Code).FirstOrDefault(),
-                    ToCurrencyCode = _dbContext.Currencies.Where(t => t.Id == x.ToCurrencyId).Select(t => t.Code).FirstOrDefault(),
+                    FromCurrencyCode = _unitOfWork.Currencies.Query().Where(t => t.Id == x.FromCurrencyId).Select(t => t.Code).FirstOrDefault(),
+                    ToCurrencyCode = _unitOfWork.Currencies.Query().Where(t => t.Id == x.ToCurrencyId).Select(t => t.Code).FirstOrDefault(),
                     Rate = x.Rate,
                     ValidFrom = x.ValidFrom,
                 })

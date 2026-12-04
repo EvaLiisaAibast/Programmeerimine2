@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.LoyaltyAccounts
 {
     public class SaveLoyaltyAccountCommandHandler : IRequestHandler<SaveLoyaltyAccountCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveLoyaltyAccountCommandHandler(ApplicationDbContext dbContext)
+        public SaveLoyaltyAccountCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveLoyaltyAccountCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.LoyaltyAccounts
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.LoyaltyAccounts.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.LoyaltyAccounts.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,14 +47,14 @@ namespace KooliProjekt.Application.Features.LoyaltyAccounts
             else
             {
                 entity = new LoyaltyAccount();
-                _dbContext.LoyaltyAccounts.Add(entity);
+                _unitOfWork.LoyaltyAccounts.Add(entity);
             }
 
             entity.CustomerId = request.Data.CustomerId;
             entity.Balance = request.Data.Balance;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

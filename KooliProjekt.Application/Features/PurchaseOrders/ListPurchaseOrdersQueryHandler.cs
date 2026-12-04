@@ -7,29 +7,30 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.PurchaseOrders
 {
     public class ListPurchaseOrdersQueryHandler : IRequestHandler<ListPurchaseOrdersQuery, OperationResult<PagedResult<PurchaseOrderListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListPurchaseOrdersQueryHandler(ApplicationDbContext dbContext)
+        public ListPurchaseOrdersQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<PurchaseOrderListItemDto>>> Handle(ListPurchaseOrdersQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<PurchaseOrderListItemDto>>();
 
-            response.Value = await _dbContext.PurchaseOrders
+            response.Value = await _unitOfWork.PurchaseOrders.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new PurchaseOrderListItemDto
                 {
                     Id = x.Id,
-                    SupplierName = _dbContext.Suppliers.Where(t => t.Id == x.SupplierId).Select(t => t.Name).FirstOrDefault(),
+                    SupplierName = _unitOfWork.Suppliers.Query().Where(t => t.Id == x.SupplierId).Select(t => t.Name).FirstOrDefault(),
                     OrderedAt = x.OrderedAt,
                     ExpectedAt = x.ExpectedAt,
                     Status = x.Status,

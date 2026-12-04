@@ -5,17 +5,18 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class MarkNotificationReadCommandHandler : IRequestHandler<MarkNotificationReadCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public MarkNotificationReadCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public MarkNotificationReadCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -30,7 +31,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var notification = await _dbContext.Notifications
+            var notification = await _unitOfWork.Notifications.Query()
                 .FirstOrDefaultAsync(x => x.Id == request.Id && x.CustomerId == customer.Id, cancellationToken);
 
             if (notification == null)
@@ -40,7 +41,7 @@ namespace KooliProjekt.Application.Features.Public
 
             notification.ReadAt = DateTime.UtcNow;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = notification.Id;
 

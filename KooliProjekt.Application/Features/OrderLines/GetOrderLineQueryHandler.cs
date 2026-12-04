@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.OrderLines
 {
     public class GetOrderLineQueryHandler : IRequestHandler<GetOrderLineQuery, OperationResult<OrderLineDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetOrderLineQueryHandler(ApplicationDbContext dbContext)
+        public GetOrderLineQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<OrderLineDto>> Handle(GetOrderLineQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<OrderLineDto>();
 
-            response.Value = await _dbContext.OrderLines
+            response.Value = await _unitOfWork.OrderLines.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new OrderLineDto

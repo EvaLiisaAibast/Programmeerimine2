@@ -7,23 +7,24 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.OrderLines
 {
     public class ListOrderLinesQueryHandler : IRequestHandler<ListOrderLinesQuery, OperationResult<PagedResult<OrderLineListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListOrderLinesQueryHandler(ApplicationDbContext dbContext)
+        public ListOrderLinesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<OrderLineListItemDto>>> Handle(ListOrderLinesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<OrderLineListItemDto>>();
 
-            response.Value = await _dbContext.OrderLines
+            response.Value = await _unitOfWork.OrderLines.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new OrderLineListItemDto

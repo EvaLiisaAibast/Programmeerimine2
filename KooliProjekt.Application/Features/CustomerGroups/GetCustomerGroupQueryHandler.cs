@@ -6,23 +6,24 @@ using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.CustomerGroups
 {
     public class GetCustomerGroupQueryHandler : IRequestHandler<GetCustomerGroupQuery, OperationResult<CustomerGroupDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GetCustomerGroupQueryHandler(ApplicationDbContext dbContext)
+        public GetCustomerGroupQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<CustomerGroupDto>> Handle(GetCustomerGroupQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<CustomerGroupDto>();
 
-            response.Value = await _dbContext.CustomerGroups
+            response.Value = await _unitOfWork.CustomerGroups.Query()
                 .AsNoTracking()
                 .Where(x => x.Id == request.Id)
                 .Select(x => new CustomerGroupDto

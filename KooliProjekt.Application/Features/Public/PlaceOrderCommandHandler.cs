@@ -7,6 +7,7 @@ using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
@@ -16,12 +17,12 @@ namespace KooliProjekt.Application.Features.Public
         private const decimal FreeShippingFrom = 100m;
         private const decimal VatRate = 0.24m;
 
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public PlaceOrderCommandHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public PlaceOrderCommandHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -41,7 +42,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.AccountBlocked);
             }
 
-            var cart = await _dbContext.ShoppingCarts
+            var cart = await _unitOfWork.ShoppingCarts.Query()
                 .Where(x => x.CustomerId == customer.Id)
                 .OrderByDescending(x => x.UpdatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -51,7 +52,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Ostukorv on tühi. Lisa enne tellimuse esitamist vähemalt üks toode.");
             }
 
-            var cartItems = await _dbContext.CartItems
+            var cartItems = await _unitOfWork.CartItems.Query()
                 .Where(x => x.CartId == cart.Id)
                 .OrderBy(x => x.Id)
                 .ToListAsync(cancellationToken);
@@ -61,7 +62,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Ostukorv on tühi. Lisa enne tellimuse esitamist vähemalt üks toode.");
             }
 
-            var addressQuery = _dbContext.Addresses.Where(x => x.CustomerId == customer.Id);
+            var addressQuery = _unitOfWork.Addresses.Query().Where(x => x.CustomerId == customer.Id);
 
             var address = request.AddressId > 0
                 ? await addressQuery.FirstOrDefaultAsync(x => x.Id == request.AddressId, cancellationToken)
@@ -79,17 +80,17 @@ namespace KooliProjekt.Application.Features.Public
 
             var variantIds = cartItems.Select(x => x.VariantId).Distinct().ToList();
 
-            var variants = await _dbContext.ProductVariants
+            var variants = await _unitOfWork.ProductVariants.Query()
                 .Where(x => variantIds.Contains(x.Id))
                 .ToListAsync(cancellationToken);
 
             var productIds = variants.Select(x => x.ProductId).Distinct().ToList();
 
-            var products = await _dbContext.Products
+            var products = await _unitOfWork.Products.Query()
                 .Where(x => productIds.Contains(x.Id))
                 .ToListAsync(cancellationToken);
 
-            var stockLevels = await _dbContext.StockLevels
+            var stockLevels = await _unitOfWork.StockLevels.Query()
                 .Where(x => variantIds.Contains(x.VariantId))
                 .ToListAsync(cancellationToken);
 
@@ -138,7 +139,7 @@ namespace KooliProjekt.Application.Features.Public
             var shipping = subtotal >= FreeShippingFrom ? 0m : ShippingCost;
             var vat = Math.Round((subtotal - discount) * VatRate, 2);
 
-            var lastOrderNumber = await _dbContext.Orders
+            var lastOrderNumber = await _unitOfWork.Orders.Query()
                 .MaxAsync(x => (int?)x.OrderNumber, cancellationToken) ?? 2000;
 
             var order = new Order
@@ -156,18 +157,18 @@ namespace KooliProjekt.Application.Features.Public
                 Status = "pending"
             };
 
-            _dbContext.Orders.Add(order);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _unitOfWork.Orders.Add(order);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             foreach (var line in lines)
             {
                 line.OrderId = order.Id;
-                _dbContext.OrderLines.Add(line);
+                _unitOfWork.OrderLines.Add(line);
             }
 
-            _dbContext.CartItems.RemoveRange(cartItems);
+            _unitOfWork.CartItems.RemoveRange(cartItems);
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = order.Id;
 

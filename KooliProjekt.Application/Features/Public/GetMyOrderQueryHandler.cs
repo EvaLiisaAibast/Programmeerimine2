@@ -6,17 +6,18 @@ using KooliProjekt.Application.Features.Public.Dtos;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class GetMyOrderQueryHandler : IRequestHandler<GetMyOrderQuery, OperationResult<MyOrderDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly CurrentCustomer _currentCustomer;
 
-        public GetMyOrderQueryHandler(ApplicationDbContext dbContext, CurrentCustomer currentCustomer)
+        public GetMyOrderQueryHandler(IUnitOfWork unitOfWork, CurrentCustomer currentCustomer)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _currentCustomer = currentCustomer;
         }
 
@@ -31,7 +32,7 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
-            var order = await _dbContext.Orders
+            var order = await _unitOfWork.Orders.Query()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == request.Id && x.CustomerId == customer.Id, cancellationToken);
 
@@ -40,11 +41,11 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError("Tellimust ei leitud.");
             }
 
-            var invoiceAddress = await _dbContext.Addresses
+            var invoiceAddress = await _unitOfWork.Addresses.Query()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == order.InvoiceAddressId, cancellationToken);
 
-            var deliveryAddress = await _dbContext.Addresses
+            var deliveryAddress = await _unitOfWork.Addresses.Query()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == order.DeliveryAddressId, cancellationToken);
 
@@ -64,7 +65,7 @@ namespace KooliProjekt.Application.Features.Public
                 DeliveredAt = order.DeliveredAt,
                 InvoiceAddress = FormatAddress(invoiceAddress),
                 DeliveryAddress = FormatAddress(deliveryAddress),
-                Lines = await _dbContext.OrderLines
+                Lines = await _unitOfWork.OrderLines.Query()
                     .AsNoTracking()
                     .Where(x => x.OrderId == order.Id)
                     .OrderBy(x => x.Id)
@@ -80,7 +81,7 @@ namespace KooliProjekt.Application.Features.Public
                         Amount = x.Amount
                     })
                     .ToListAsync(cancellationToken),
-                Payments = await _dbContext.Payments
+                Payments = await _unitOfWork.Payments.Query()
                     .AsNoTracking()
                     .Where(x => x.OrderId == order.Id)
                     .OrderByDescending(x => x.CreatedAt)
@@ -96,7 +97,7 @@ namespace KooliProjekt.Application.Features.Public
                     .ToListAsync(cancellationToken)
             };
 
-            var shipment = await _dbContext.Shipments
+            var shipment = await _unitOfWork.Shipments.Query()
                 .AsNoTracking()
                 .Where(x => x.OrderId == order.Id)
                 .OrderByDescending(x => x.Id)
@@ -107,7 +108,7 @@ namespace KooliProjekt.Application.Features.Public
                 dto.Shipment = new MyShipmentDto
                 {
                     TrackingNumber = shipment.TrackingNumber,
-                    CarrierName = await _dbContext.Carriers
+                    CarrierName = await _unitOfWork.Carriers.Query()
                         .Where(x => x.Id == shipment.CarrierId)
                         .Select(x => x.Name)
                         .FirstOrDefaultAsync(cancellationToken),

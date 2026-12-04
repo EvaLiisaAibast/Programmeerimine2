@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.ReturnRequests
 {
     public class SaveReturnRequestCommandHandler : IRequestHandler<SaveReturnRequestCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveReturnRequestCommandHandler(ApplicationDbContext dbContext)
+        public SaveReturnRequestCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveReturnRequestCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.ReturnRequests
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.ReturnRequests.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.ReturnRequests.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.ReturnRequests
             else
             {
                 entity = new ReturnRequest();
-                _dbContext.ReturnRequests.Add(entity);
+                _unitOfWork.ReturnRequests.Add(entity);
             }
 
             entity.OrderId = request.Data.OrderId;
@@ -53,7 +55,7 @@ namespace KooliProjekt.Application.Features.ReturnRequests
             entity.Reason = request.Data.Reason;
             entity.CreatedAt = request.Data.CreatedAt;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

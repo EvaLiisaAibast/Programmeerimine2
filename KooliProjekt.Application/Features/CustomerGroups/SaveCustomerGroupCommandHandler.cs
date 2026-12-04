@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.CustomerGroups
 {
     public class SaveCustomerGroupCommandHandler : IRequestHandler<SaveCustomerGroupCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveCustomerGroupCommandHandler(ApplicationDbContext dbContext)
+        public SaveCustomerGroupCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveCustomerGroupCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.CustomerGroups
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.CustomerGroups.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.CustomerGroups.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,13 +47,13 @@ namespace KooliProjekt.Application.Features.CustomerGroups
             else
             {
                 entity = new CustomerGroup();
-                _dbContext.CustomerGroups.Add(entity);
+                _unitOfWork.CustomerGroups.Add(entity);
             }
 
             entity.GroupName = request.Data.GroupName;
             entity.DiscountPercent = request.Data.DiscountPercent;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

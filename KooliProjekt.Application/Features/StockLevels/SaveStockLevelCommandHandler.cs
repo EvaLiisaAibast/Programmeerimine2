@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.StockLevels
 {
     public class SaveStockLevelCommandHandler : IRequestHandler<SaveStockLevelCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveStockLevelCommandHandler(ApplicationDbContext dbContext)
+        public SaveStockLevelCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveStockLevelCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.StockLevels
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.StockLevels.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.StockLevels.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,7 +47,7 @@ namespace KooliProjekt.Application.Features.StockLevels
             else
             {
                 entity = new StockLevel();
-                _dbContext.StockLevels.Add(entity);
+                _unitOfWork.StockLevels.Add(entity);
             }
 
             entity.WarehouseId = request.Data.WarehouseId;
@@ -54,7 +56,7 @@ namespace KooliProjekt.Application.Features.StockLevels
             entity.Reserved = request.Data.Reserved;
             entity.MinimumStock = request.Data.MinimumStock;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

@@ -6,15 +6,17 @@ using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
+using KooliProjekt.Application.Data.Repositories;
+
 namespace KooliProjekt.Application.Features.Departments
 {
     public class SaveDepartmentCommandHandler : IRequestHandler<SaveDepartmentCommand, OperationResult<int>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public SaveDepartmentCommandHandler(ApplicationDbContext dbContext)
+        public SaveDepartmentCommandHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<int>> Handle(SaveDepartmentCommand request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ namespace KooliProjekt.Application.Features.Departments
 
             if (request.Data.Id > 0)
             {
-                entity = await _dbContext.Departments.FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
+                entity = await _unitOfWork.Departments.Query().FirstOrDefaultAsync(x => x.Id == request.Data.Id, cancellationToken);
 
                 if (entity == null)
                 {
@@ -45,12 +47,12 @@ namespace KooliProjekt.Application.Features.Departments
             else
             {
                 entity = new Department();
-                _dbContext.Departments.Add(entity);
+                _unitOfWork.Departments.Add(entity);
             }
 
             entity.Name = request.Data.Name;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             response.Value = entity.Id;
 

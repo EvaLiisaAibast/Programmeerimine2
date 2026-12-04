@@ -7,29 +7,30 @@ using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Data.Repositories;
 
 namespace KooliProjekt.Application.Features.PriceHistories
 {
     public class ListPriceHistoriesQueryHandler : IRequestHandler<ListPriceHistoriesQuery, OperationResult<PagedResult<PriceHistoryListItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public ListPriceHistoriesQueryHandler(ApplicationDbContext dbContext)
+        public ListPriceHistoriesQueryHandler(IUnitOfWork unitOfWork)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<OperationResult<PagedResult<PriceHistoryListItemDto>>> Handle(ListPriceHistoriesQuery request, CancellationToken cancellationToken)
         {
             var response = new OperationResult<PagedResult<PriceHistoryListItemDto>>();
 
-            response.Value = await _dbContext.PriceHistories
+            response.Value = await _unitOfWork.PriceHistories.Query()
                 .AsNoTracking()
                 .OrderByDescending(x => x.Id)
                 .Select(x => new PriceHistoryListItemDto
                 {
                     Id = x.Id,
-                    VariantCode = _dbContext.ProductVariants.Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
+                    VariantCode = _unitOfWork.ProductVariants.Query().Where(t => t.Id == x.VariantId).Select(t => t.ProductCode).FirstOrDefault(),
                     CurrentPrice = x.CurrentPrice,
                     ValidFrom = x.ValidFrom,
                 })

@@ -36,20 +36,8 @@ namespace KooliProjekt.WebAPI.Controllers
         /// </summary>
         [HttpGet("products")]
         [AllowAnonymous]
-        public async Task<IActionResult> GetProductList(
-            [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10,
-            [FromQuery] string search = null,
-            [FromQuery] int categoryId = 0)
+        public async Task<IActionResult> GetProductList([FromQuery] ListPublicProductsQuery query)
         {
-            var query = new ListPublicProductsQuery
-            {
-                Page = page,
-                PageSize = pageSize,
-                Search = search,
-                CategoryId = categoryId
-            };
-
             var result = await _mediator.Send(query);
 
             return Result(result);
@@ -224,14 +212,8 @@ namespace KooliProjekt.WebAPI.Controllers
         /// Shows the order history of the signed in user.
         /// </summary>
         [HttpGet("orders")]
-        public async Task<IActionResult> GetMyOrders([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        public async Task<IActionResult> GetMyOrders([FromQuery] ListMyOrdersQuery query)
         {
-            var query = new ListMyOrdersQuery
-            {
-                Page = page,
-                PageSize = pageSize
-            };
-
             var result = await _mediator.Send(query);
 
             return Result(result);
@@ -253,14 +235,8 @@ namespace KooliProjekt.WebAPI.Controllers
         /// Shows the payments and invoices of the signed in user.
         /// </summary>
         [HttpGet("payments")]
-        public async Task<IActionResult> GetMyPayments([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        public async Task<IActionResult> GetMyPayments([FromQuery] ListMyPaymentsQuery query)
         {
-            var query = new ListMyPaymentsQuery
-            {
-                Page = page,
-                PageSize = pageSize
-            };
-
             var result = await _mediator.Send(query);
 
             return Result(result);
@@ -270,18 +246,8 @@ namespace KooliProjekt.WebAPI.Controllers
         /// Shows the notifications of the signed in user.
         /// </summary>
         [HttpGet("notifications")]
-        public async Task<IActionResult> GetMyNotifications(
-            [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10,
-            [FromQuery] bool unreadOnly = false)
+        public async Task<IActionResult> GetMyNotifications([FromQuery] ListMyNotificationsQuery query)
         {
-            var query = new ListMyNotificationsQuery
-            {
-                Page = page,
-                PageSize = pageSize,
-                UnreadOnly = unreadOnly
-            };
-
             var result = await _mediator.Send(query);
 
             return Result(result);
@@ -325,9 +291,9 @@ namespace KooliProjekt.WebAPI.Controllers
         /// Shows the return requests of the signed in user.
         /// </summary>
         [HttpGet("returns")]
-        public async Task<IActionResult> GetMyReturns()
+        public async Task<IActionResult> GetMyReturns([FromQuery] ListMyReturnsQuery query)
         {
-            var result = await _mediator.Send(new ListMyReturnsQuery());
+            var result = await _mediator.Send(query);
 
             return Result(result);
         }

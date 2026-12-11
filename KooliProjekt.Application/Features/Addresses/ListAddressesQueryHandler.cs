@@ -24,8 +24,40 @@ namespace KooliProjekt.Application.Features.Addresses
         {
             var response = new OperationResult<PagedResult<AddressListItemDto>>();
 
-            response.Value = await _unitOfWork.Addresses.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<AddressListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Addresses.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Country.Contains(search) || x.City.Contains(search) || x.Street.Contains(search) || x.PostalCode.Contains(search));
+            }
+
+            if (request.CustomerId.HasValue)
+            {
+                query = query.Where(x => x.CustomerId == request.CustomerId.Value);
+            }
+
+            if (request.IsDefault.HasValue)
+            {
+                query = query.Where(x => (x.IsDefault) == request.IsDefault.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new AddressListItemDto
                 {

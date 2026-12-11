@@ -24,8 +24,34 @@ namespace KooliProjekt.Application.Features.VariantOptions
         {
             var response = new OperationResult<PagedResult<VariantOptionListItemDto>>();
 
-            response.Value = await _unitOfWork.VariantOptions.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<VariantOptionListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.VariantOptions.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (request.VariantId.HasValue)
+            {
+                query = query.Where(x => x.VariantId == request.VariantId.Value);
+            }
+
+            if (request.OptionValueId.HasValue)
+            {
+                query = query.Where(x => x.OptionValueId == request.OptionValueId.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new VariantOptionListItemDto
                 {

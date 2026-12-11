@@ -24,8 +24,35 @@ namespace KooliProjekt.Application.Features.Warehouses
         {
             var response = new OperationResult<PagedResult<WarehouseListItemDto>>();
 
-            response.Value = await _unitOfWork.Warehouses.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<WarehouseListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Warehouses.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Name.Contains(search));
+            }
+
+            if (request.AddressId.HasValue)
+            {
+                query = query.Where(x => x.AddressId == request.AddressId.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new WarehouseListItemDto
                 {

@@ -33,9 +33,16 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
+            var hasStatus = !string.IsNullOrWhiteSpace(request.Status);
+            var hasFromDate = request.FromDate.HasValue;
+            var hasToDate = request.ToDate.HasValue;
+
             var returns = await (from returnRequest in _unitOfWork.ReturnRequests.Query().AsNoTracking()
                                  join order in _unitOfWork.Orders.Query() on returnRequest.OrderId equals order.Id
                                  where order.CustomerId == customer.Id
+                                    && (!hasStatus || returnRequest.Status == request.Status)
+                                    && (!hasFromDate || returnRequest.CreatedAt >= request.FromDate.Value)
+                                    && (!hasToDate || returnRequest.CreatedAt < request.ToDate.Value.Date.AddDays(1))
                                  orderby returnRequest.CreatedAt descending
                                  select new MyReturnDto
                                  {

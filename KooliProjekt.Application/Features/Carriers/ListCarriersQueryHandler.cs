@@ -24,8 +24,30 @@ namespace KooliProjekt.Application.Features.Carriers
         {
             var response = new OperationResult<PagedResult<CarrierListItemDto>>();
 
-            response.Value = await _unitOfWork.Carriers.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<CarrierListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Carriers.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Name.Contains(search) || x.Website.Contains(search));
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CarrierListItemDto
                 {

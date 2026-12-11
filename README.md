@@ -35,11 +35,11 @@ Every entity controller derives from `AdminApiBaseController` (which itself deri
 | Method | Route | Description |
 | --- | --- | --- |
 | `GET` | `/api/{entity}/get/{id}` | One item by id |
-| `GET` | `/api/{entity}/list/{page}/{pageSize}` | Paged list |
+| `GET` | `/api/{entity}/list` | Paged and filtered list (query parameters, see below) |
 | `POST` | `/api/{entity}/save` | Create (id `0`) or update (id `> 0`) |
 | `DELETE` | `/api/{entity}/delete/{id}` | Delete by id |
 
-Examples: `/api/brands/get/1`, `/api/products/list/1/10`, `/api/users/save`.
+Examples: `/api/brands/get/1`, `/api/products/list?page=1&pageSize=10`, `/api/users/save`.
 
 `ProductFilesController` is the only controller with a file-specific surface. It stores the upload through the local file client and serves the stored file back:
 
@@ -53,6 +53,36 @@ Examples: `/api/brands/get/1`, `/api/products/list/1/10`, `/api/users/save`.
 Uploaded files are written to the folder configured by `FilesRoot` and are also reachable as static content under `/files`.
 
 All responses are wrapped in an `OperationResult`: successful calls return `{ "value": ... }`, failed validation returns HTTP 400 with a `errors` object.
+
+## Filtering and Paging
+
+A list action takes its whole query class as one parameter, for example `ListBrandsQuery`, bound with `[FromQuery]`. The controller does not pass `page` and `pageSize` by hand any more:
+
+```http
+GET /api/brands/list?page=1&pageSize=10&search=logi&minId=1&maxId=20
+```
+
+Every list query has these parameters:
+
+| Parameter | Meaning |
+| --- | --- |
+| `page`, `pageSize` | paging; `pageSize` is 1 to 100, defaults are `1` and `10` |
+| `minId`, `maxId` | range on the row id |
+| `search` | free text over the main text columns of the entity (case-insensitive `LIKE`) |
+
+Each query also adds the filters that fit its data:
+
+- a **fixed value** filter, for example `status`, `type`, `role`, `action` or `senderType`
+- **foreign key** filters, for example `customerId`, `productId` or `categoryId`
+- a **numeric range**, for example `minAmount` / `maxAmount` on a price, a rating or a quantity
+- a **date range**, for example `fromDate` / `toDate` on `createdAt` or `orderDate`
+- a **special flag**, for example `onlyUnpaid` on orders, `onlyEmpty` on stock levels, `unreadOnly` on notifications, `onlyMain` on product images and `isDefault` on addresses
+
+The handler adds a condition only when the value is given. `toDate` covers the whole day.
+
+When the filter values can never match, the handler skips the query and returns an empty page: `minId > maxId`, `minAmount > maxAmount` or `fromDate > toDate`. `PagedResult<T>.Empty()` builds that page with `rowCount = 0`.
+
+The public catalog uses the same idea: `GET /api/public/products?search=phone&categoryId=2&minAmount=100&maxAmount=300`. The public order, payment and notification lists take `status`, `method`, `type`, `minAmount`, `maxAmount`, `fromDate`, `toDate` and `unreadOnly` the same way.
 
 ## Public API (End User)
 
@@ -116,7 +146,7 @@ Authorization is required by default. `ApiControllerBase` carries `[Authorize]`,
 2. **Call a protected endpoint**
 
    ```http
-   GET /api/brands/list/1/10
+   GET /api/brands/list?page=1&pageSize=10
    Authorization: Bearer <token>
    ```
 
@@ -250,6 +280,7 @@ The complete model description is available in `EPoodModel.docx`.
 - **`AdminApiBaseController`** — kõik olemikontrollerid pärinevad sellest ja nõuavad `Admin` rolli (tavakasutajale vastus **403**)
 - **Public feature ja `PublicController`** (`/api/public/...`) — kõik lõppkasutaja tegevused: registreerimine, profiil ja aadressid, ostukorv, soovinimekiri, tellimuse esitamine, tellimuste ajalugu, maksed, teavitused, arvustused ja tagastused
 - **Repositooriumikiht** (`Data/Repositories`) — `IBaseRepository`/`BaseRepository`, iga Data-klassi jaoks oma repositoorium ning `IUnitOfWork`/`UnitOfWork`; kõik command- ja query-handlerid kasutavad `DbContext`-i asemel `IUnitOfWork`-i ja repositooriumid on registreeritud `Program.cs`-is
+- **Filtreerimine ja lehitsemine** — iga loendi-päring on eraldi query klass (`ListBrandsQuery` jne) ja kontroller võtab selle `[FromQuery]`-na; parameetrid on `page`, `pageSize`, `minId`, `maxId`, `search`, lisaks olemipõhised fikseeritud väärtused (`status`, `type`, `role`), võõrvõtmed (`customerId`, `productId`), arvulised vahemikud (`minAmount`/`maxAmount`), kuupäevavahemikud (`fromDate`/`toDate`) ja erilipud (`onlyUnpaid`, `onlyEmpty`, `unreadOnly`, `onlyMain`, `isDefault`). Kui `minId > maxId`, `minAmount > maxAmount` või `fromDate > toDate`, tagastab handler kohe tühja lehe (`PagedResult<T>.Empty()`)
 - **JWT autentimine** (`POST /api/authentication/authenticate`) — token kehtib 60 minutit
 - **Autoriseerimine**: `ApiControllerBase` kannab `[Authorize]`-i, seega ilma tokenita vastab iga otspunkt **401**-ga; ainus avalik otspunkt on sisselogimine
 - **Rollipõhine juurdepääs**: administraator saab `Admin` rolli claimi (`IsAdmin` veeru järgi), tavakasutaja mitte
@@ -272,7 +303,7 @@ dotnet run --project KooliProjekt.WebAPI
 # Swagger: http://localhost:5086/swagger
 # 1) POST /api/authentication/authenticate  {"userName":"admin","password":"Admin123!"}
 # 2) Authorize -> kleebi saadud token
-# 3) GET /api/users/list/1/10  -> 200
+# 3) GET /api/users/list?page=1&pageSize=10  -> 200
 #    ilma tokenita sama päring -> 401
 ```
 

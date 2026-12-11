@@ -14,8 +14,15 @@ namespace KooliProjekt.Application.Features.Public
 
         public int PageSize { get; set; } = 10;
 
+        /// <summary>Free text search over the product name.</summary>
         public string Search { get; set; }
 
+        /// <summary>Exact match on the category.</summary>
         public int CategoryId { get; set; }
+
+        /// <summary>Range filter on the product price.</summary>
+        public decimal? MinAmount { get; set; }
+
+        public decimal? MaxAmount { get; set; }
     }
 }

@@ -24,8 +24,56 @@ namespace KooliProjekt.Application.Features.AuditLogs
         {
             var response = new OperationResult<PagedResult<AuditLogListItemDto>>();
 
-            response.Value = await _unitOfWork.AuditLogs.Query()
-                .AsNoTracking()
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<AuditLogListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<AuditLogListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.AuditLogs.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.ObjectType.Contains(search) || x.Action.Contains(search) || x.IpAddress.Contains(search));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Action))
+            {
+                query = query.Where(x => x.Action == request.Action);
+            }
+
+            if (request.EmployeeId.HasValue)
+            {
+                query = query.Where(x => x.EmployeeId == request.EmployeeId.Value);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt < request.ToDate.Value.Date.AddDays(1));
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new AuditLogListItemDto
                 {

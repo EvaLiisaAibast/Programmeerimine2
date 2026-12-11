@@ -24,8 +24,55 @@ namespace KooliProjekt.Application.Features.PurchaseOrders
         {
             var response = new OperationResult<PagedResult<PurchaseOrderListItemDto>>();
 
-            response.Value = await _unitOfWork.PurchaseOrders.Query()
-                .AsNoTracking()
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<PurchaseOrderListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<PurchaseOrderListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.PurchaseOrders.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                query = query.Where(x => x.Status == request.Status);
+            }
+
+            if (request.SupplierId.HasValue)
+            {
+                query = query.Where(x => x.SupplierId == request.SupplierId.Value);
+            }
+
+            if (request.WarehouseId.HasValue)
+            {
+                query = query.Where(x => x.WarehouseId == request.WarehouseId.Value);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.OrderedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.OrderedAt < request.ToDate.Value.Date.AddDays(1));
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new PurchaseOrderListItemDto
                 {

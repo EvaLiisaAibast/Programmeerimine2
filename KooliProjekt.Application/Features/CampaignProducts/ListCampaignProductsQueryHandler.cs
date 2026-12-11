@@ -24,8 +24,50 @@ namespace KooliProjekt.Application.Features.CampaignProducts
         {
             var response = new OperationResult<PagedResult<CampaignProductListItemDto>>();
 
-            response.Value = await _unitOfWork.CampaignProducts.Query()
-                .AsNoTracking()
+            if (request.MinAmount.HasValue && request.MaxAmount.HasValue && request.MinAmount > request.MaxAmount)
+            {
+                response.Value = PagedResult<CampaignProductListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<CampaignProductListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.CampaignProducts.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (request.CampaignId.HasValue)
+            {
+                query = query.Where(x => x.CampaignId == request.CampaignId.Value);
+            }
+
+            if (request.ProductId.HasValue)
+            {
+                query = query.Where(x => x.ProductId == request.ProductId.Value);
+            }
+
+            if (request.MinAmount.HasValue)
+            {
+                query = query.Where(x => x.DiscountPercent >= request.MinAmount.Value);
+            }
+
+            if (request.MaxAmount.HasValue)
+            {
+                query = query.Where(x => x.DiscountPercent <= request.MaxAmount.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CampaignProductListItemDto
                 {

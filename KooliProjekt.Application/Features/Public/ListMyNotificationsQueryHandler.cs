@@ -34,6 +34,12 @@ namespace KooliProjekt.Application.Features.Public
                 return response.AddError(PublicMessages.CustomerNotFound);
             }
 
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<MyNotificationDto>.Empty();
+                return response;
+            }
+
             var query = _unitOfWork.Notifications.Query()
                 .AsNoTracking()
                 .Where(x => x.CustomerId == customer.Id);
@@ -41,6 +47,21 @@ namespace KooliProjekt.Application.Features.Public
             if (request.UnreadOnly)
             {
                 query = query.Where(x => x.ReadAt == DateTime.MinValue);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Type))
+            {
+                query = query.Where(x => x.Type == request.Type);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt < request.ToDate.Value.Date.AddDays(1));
             }
 
             var page = await query

@@ -24,8 +24,56 @@ namespace KooliProjekt.Application.Features.ProductVariants
         {
             var response = new OperationResult<PagedResult<ProductVariantListItemDto>>();
 
-            response.Value = await _unitOfWork.ProductVariants.Query()
-                .AsNoTracking()
+            if (request.MinAmount.HasValue && request.MaxAmount.HasValue && request.MinAmount > request.MaxAmount)
+            {
+                response.Value = PagedResult<ProductVariantListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<ProductVariantListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.ProductVariants.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.ProductCode.Contains(search) || x.Barcode.Contains(search));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                query = query.Where(x => x.Status == request.Status);
+            }
+
+            if (request.ProductId.HasValue)
+            {
+                query = query.Where(x => x.ProductId == request.ProductId.Value);
+            }
+
+            if (request.MinAmount.HasValue)
+            {
+                query = query.Where(x => x.Price >= request.MinAmount.Value);
+            }
+
+            if (request.MaxAmount.HasValue)
+            {
+                query = query.Where(x => x.Price <= request.MaxAmount.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new ProductVariantListItemDto
                 {

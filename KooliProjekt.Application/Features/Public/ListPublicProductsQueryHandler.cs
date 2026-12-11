@@ -24,6 +24,12 @@ namespace KooliProjekt.Application.Features.Public
         {
             var response = new OperationResult<PagedResult<PublicProductListItemDto>>();
 
+            if (request.MinAmount.HasValue && request.MaxAmount.HasValue && request.MinAmount > request.MaxAmount)
+            {
+                response.Value = PagedResult<PublicProductListItemDto>.Empty();
+                return response;
+            }
+
             var query = _unitOfWork.Products.Query()
                 .AsNoTracking()
                 .Where(x => x.Status == "Active");
@@ -37,6 +43,16 @@ namespace KooliProjekt.Application.Features.Public
             if (request.CategoryId > 0)
             {
                 query = query.Where(x => x.CategoryId == request.CategoryId);
+            }
+
+            if (request.MinAmount.HasValue)
+            {
+                query = query.Where(x => x.Price >= request.MinAmount.Value);
+            }
+
+            if (request.MaxAmount.HasValue)
+            {
+                query = query.Where(x => x.Price <= request.MaxAmount.Value);
             }
 
             response.Value = await query

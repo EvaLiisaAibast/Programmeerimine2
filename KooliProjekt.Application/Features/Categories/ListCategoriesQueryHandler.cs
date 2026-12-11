@@ -24,8 +24,35 @@ namespace KooliProjekt.Application.Features.Categories
         {
             var response = new OperationResult<PagedResult<CategoryListItemDto>>();
 
-            response.Value = await _unitOfWork.Categories.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<CategoryListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Categories.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Name.Contains(search) || x.Description.Contains(search));
+            }
+
+            if (request.ParentCategoryId.HasValue)
+            {
+                query = query.Where(x => x.ParentCategoryId == request.ParentCategoryId.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new CategoryListItemDto
                 {

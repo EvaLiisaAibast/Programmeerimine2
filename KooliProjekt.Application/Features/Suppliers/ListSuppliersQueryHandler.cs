@@ -24,8 +24,30 @@ namespace KooliProjekt.Application.Features.Suppliers
         {
             var response = new OperationResult<PagedResult<SupplierListItemDto>>();
 
-            response.Value = await _unitOfWork.Suppliers.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<SupplierListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Suppliers.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Name.Contains(search) || x.ContactEmail.Contains(search) || x.Phone.Contains(search));
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new SupplierListItemDto
                 {

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,8 +25,61 @@ namespace KooliProjekt.Application.Features.Notifications
         {
             var response = new OperationResult<PagedResult<NotificationListItemDto>>();
 
-            response.Value = await _unitOfWork.Notifications.Query()
-                .AsNoTracking()
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<NotificationListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<NotificationListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Notifications.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Title.Contains(search) || x.Message.Contains(search));
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Type))
+            {
+                query = query.Where(x => x.Type == request.Type);
+            }
+
+            if (request.CustomerId.HasValue)
+            {
+                query = query.Where(x => x.CustomerId == request.CustomerId.Value);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt < request.ToDate.Value.Date.AddDays(1));
+            }
+
+            if (request.UnreadOnly.HasValue)
+            {
+                query = query.Where(x => (x.ReadAt == DateTime.MinValue) == request.UnreadOnly.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new NotificationListItemDto
                 {

@@ -24,8 +24,50 @@ namespace KooliProjekt.Application.Features.WishlistItems
         {
             var response = new OperationResult<PagedResult<WishlistItemListItemDto>>();
 
-            response.Value = await _unitOfWork.WishlistItems.Query()
-                .AsNoTracking()
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<WishlistItemListItemDto>.Empty();
+                return response;
+            }
+
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<WishlistItemListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.WishlistItems.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (request.WishlistId.HasValue)
+            {
+                query = query.Where(x => x.WishlistId == request.WishlistId.Value);
+            }
+
+            if (request.VariantId.HasValue)
+            {
+                query = query.Where(x => x.VariantId == request.VariantId.Value);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.AddedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.AddedAt < request.ToDate.Value.Date.AddDays(1));
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new WishlistItemListItemDto
                 {

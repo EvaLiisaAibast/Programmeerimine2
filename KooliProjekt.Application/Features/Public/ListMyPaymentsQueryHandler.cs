@@ -37,9 +37,53 @@ namespace KooliProjekt.Application.Features.Public
                 .Where(x => x.CustomerId == customer.Id)
                 .Select(x => x.Id);
 
-            response.Value = await _unitOfWork.Payments.Query()
+            if (request.MinAmount.HasValue && request.MaxAmount.HasValue && request.MinAmount > request.MaxAmount)
+            {
+                response.Value = PagedResult<MyPaymentDto>.Empty();
+                return response;
+            }
+
+            if (request.FromDate.HasValue && request.ToDate.HasValue && request.FromDate > request.ToDate)
+            {
+                response.Value = PagedResult<MyPaymentDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Payments.Query()
                 .AsNoTracking()
-                .Where(x => customerOrderIds.Contains(x.OrderId))
+                .Where(x => customerOrderIds.Contains(x.OrderId));
+
+            if (!string.IsNullOrWhiteSpace(request.Status))
+            {
+                query = query.Where(x => x.Status == request.Status);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Method))
+            {
+                query = query.Where(x => x.Method == request.Method);
+            }
+
+            if (request.MinAmount.HasValue)
+            {
+                query = query.Where(x => x.Amount >= request.MinAmount.Value);
+            }
+
+            if (request.MaxAmount.HasValue)
+            {
+                query = query.Where(x => x.Amount <= request.MaxAmount.Value);
+            }
+
+            if (request.FromDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= request.FromDate.Value);
+            }
+
+            if (request.ToDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt < request.ToDate.Value.Date.AddDays(1));
+            }
+
+            response.Value = await query
                 .OrderByDescending(x => x.CreatedAt)
                 .Select(x => new MyPaymentDto
                 {

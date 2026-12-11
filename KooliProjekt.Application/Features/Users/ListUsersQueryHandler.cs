@@ -24,8 +24,40 @@ namespace KooliProjekt.Application.Features.Users
         {
             var response = new OperationResult<PagedResult<UserListItemDto>>();
 
-            response.Value = await _unitOfWork.Users.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<UserListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.Users.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.UserName.Contains(search));
+            }
+
+            if (request.CustomerId.HasValue)
+            {
+                query = query.Where(x => x.CustomerId == request.CustomerId.Value);
+            }
+
+            if (request.OnlyAdmin.HasValue)
+            {
+                query = query.Where(x => (x.IsAdmin) == request.OnlyAdmin.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new UserListItemDto
                 {

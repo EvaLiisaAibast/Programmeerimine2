@@ -24,8 +24,40 @@ namespace KooliProjekt.Application.Features.ProductImages
         {
             var response = new OperationResult<PagedResult<ProductImageListItemDto>>();
 
-            response.Value = await _unitOfWork.ProductImages.Query()
-                .AsNoTracking()
+            if (request.MinId.HasValue && request.MaxId.HasValue && request.MinId > request.MaxId)
+            {
+                response.Value = PagedResult<ProductImageListItemDto>.Empty();
+                return response;
+            }
+
+            var query = _unitOfWork.ProductImages.Query().AsNoTracking();
+
+            if (request.MinId.HasValue)
+            {
+                query = query.Where(x => x.Id >= request.MinId.Value);
+            }
+
+            if (request.MaxId.HasValue)
+            {
+                query = query.Where(x => x.Id <= request.MaxId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Url.Contains(search) || x.AltText.Contains(search));
+            }
+
+            if (request.ProductId.HasValue)
+            {
+                query = query.Where(x => x.ProductId == request.ProductId.Value);
+            }
+
+            if (request.OnlyMain.HasValue)
+            {
+                query = query.Where(x => (x.IsMain) == request.OnlyMain.Value);
+            }
+            response.Value = await query
                 .OrderByDescending(x => x.Id)
                 .Select(x => new ProductImageListItemDto
                 {

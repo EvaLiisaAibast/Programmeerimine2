@@ -24,8 +24,32 @@ namespace KooliProjekt.Application.Features.Public
         {
             var response = new OperationResult<IList<PublicCategoryDto>>();
 
-            response.Value = await _unitOfWork.Categories.Query()
-                .AsNoTracking()
+            var query = _unitOfWork.Categories.Query().AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(request.Search))
+            {
+                var search = request.Search.Trim();
+                query = query.Where(x => x.Name.Contains(search));
+            }
+
+            if (request.ParentCategoryId.HasValue)
+            {
+                query = query.Where(x => x.ParentCategoryId == request.ParentCategoryId.Value);
+            }
+
+            if (request.OnlyWithProducts.HasValue)
+            {
+                if (request.OnlyWithProducts.Value)
+                {
+                    query = query.Where(x => _unitOfWork.Products.Query().Any(p => p.CategoryId == x.Id && p.Status == "Active"));
+                }
+                else
+                {
+                    query = query.Where(x => !_unitOfWork.Products.Query().Any(p => p.CategoryId == x.Id && p.Status == "Active"));
+                }
+            }
+
+            response.Value = await query
                 .OrderBy(x => x.Name)
                 .Select(x => new PublicCategoryDto
                 {

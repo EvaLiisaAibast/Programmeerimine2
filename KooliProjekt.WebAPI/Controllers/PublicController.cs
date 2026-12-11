@@ -61,9 +61,9 @@ namespace KooliProjekt.WebAPI.Controllers
         /// </summary>
         [HttpGet("categories")]
         [AllowAnonymous]
-        public async Task<IActionResult> GetCategoryList()
+        public async Task<IActionResult> GetCategoryList([FromQuery] ListPublicCategoriesQuery query)
         {
-            var result = await _mediator.Send(new ListPublicCategoriesQuery());
+            var result = await _mediator.Send(query);
 
             return Result(result);
         }
